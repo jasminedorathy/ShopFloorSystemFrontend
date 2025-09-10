@@ -47,6 +47,8 @@ import WorkOrderFromCustomerOverview from "./Pages/WorkOrderFromCustomer/Overvie
 import WorkOrderFromCustomerAddEdit from "./Pages/WorkOrderFromCustomer/AddEdit";
 import WorkOrderFromCustomerPdf from "./Pages/WorkOrderFromCustomer/pdf";
 
+import InwardForm from "./Components/Stores/InwardForm";
+
 
 import { ThemeProvider } from "./Contexts/ThemeContext";
 import "./Styles/Theme.css";
@@ -333,6 +335,17 @@ const AppRoutes = () => {
           </ProtectedRoute>
         }
       />
+
+      <Route
+        path="/inward-form"
+        element={
+          <ProtectedRoute>
+            <Layout>
+              <InwardForm />
+            </Layout>
+          </ProtectedRoute>
+        }
+      />    
    
 
       {/* Protected inventory routes with Layout */}
