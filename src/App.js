@@ -48,6 +48,7 @@ import WorkOrderFromCustomerAddEdit from "./Pages/WorkOrderFromCustomer/AddEdit"
 import WorkOrderFromCustomerPdf from "./Pages/WorkOrderFromCustomer/pdf";
 
 import InwardForm from "./Components/Stores/InwardForm";
+import Mrf from "./Components/Stores/Mrf";
 
 
 import { ThemeProvider } from "./Contexts/ThemeContext";
@@ -342,6 +343,17 @@ const AppRoutes = () => {
           <ProtectedRoute>
             <Layout>
               <InwardForm />
+            </Layout>
+          </ProtectedRoute>
+        }
+      />  
+
+      <Route
+        path="/stores/mrf"
+        element={
+          <ProtectedRoute>
+            <Layout>
+              <Mrf />
             </Layout>
           </ProtectedRoute>
         }
