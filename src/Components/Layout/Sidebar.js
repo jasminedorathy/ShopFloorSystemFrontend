@@ -512,7 +512,12 @@ const Sidebar = () => {
             navigate("/internal-work-order");
           } else if (action.label === "Create new WorkOrderFromCustomer") {
             navigate("/WorkOrder-from-customer/add-edit");
-          } else if (action.onClick) {
+          } else if (action.label === "Goods Recieved Note") {
+            navigate("/inward-form");
+          } else if (action.label === "Material Request Form") {
+            navigate("/stores/mrf");
+          } 
+           else if (action.onClick) {
             action.onClick();
           }
         }}
