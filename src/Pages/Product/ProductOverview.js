@@ -15,6 +15,12 @@ import {
   Popconfirm,
   Tooltip,
   Select,
+  Tag,
+  Divider,
+  Statistic,
+  Progress,
+  Avatar,
+  Badge
 } from "antd";
 import {
   PlusOutlined,
@@ -25,6 +31,13 @@ import {
   CloseOutlined,
   FileTextOutlined,
   MinusCircleOutlined,
+  AppstoreOutlined,
+  BarcodeOutlined,
+  ApartmentOutlined,
+  NumberOutlined,
+  SyncOutlined,
+  ClockCircleOutlined,
+  CheckCircleOutlined
 } from "@ant-design/icons";
 import axios from "axios";
 import { toast, ToastContainer } from "react-toastify";
@@ -44,6 +57,11 @@ const ProductOverview = () => {
   const [filteredProducts, setFilteredProducts] = useState([]);
   const gridRef = useRef();
   const [availableProcesses, setAvailableProcesses] = useState([]);
+  const [stats, setStats] = useState({
+    totalProducts: 0,
+    productsWithProcesses: 0,
+    averageProcesses: 0
+  });
 
   const showToast = (message, type = "success") => {
     toast[type](message, {
@@ -52,19 +70,27 @@ const ProductOverview = () => {
     });
   };
 
+  const processColors = {
+    "CNC Milling": "blue",
+    "Convetional": "green",
+    "Press Shop": "orange",
+    "Molding": "purple",
+    "CNC Turning": "cyan"
+  };
+
   const columnDefs = [
     {
       headerName: "PRODUCT ID",
       field: "ProductId",
-      width: 150,
+      width: 120,
       sortable: true,
-      filter: "agTextColumnFilter",
+      filter: "agNumberColumnFilter",
       cellStyle: { padding: "0 12px", display: "flex", alignItems: "center" },
     },
     {
       headerName: "NAME",
       field: "Name",
-      width: 150,
+      width: 160,
       sortable: true,
       filter: "agTextColumnFilter",
       cellStyle: {
@@ -77,7 +103,7 @@ const ProductOverview = () => {
     {
       headerName: "CODE",
       field: "Code",
-      width: 150,
+      width: 120,
       sortable: true,
       filter: "agTextColumnFilter",
       cellStyle: { padding: "0 12px", display: "flex", alignItems: "center" },
@@ -85,7 +111,7 @@ const ProductOverview = () => {
     {
       headerName: "MODEL",
       field: "Model",
-      width: 150,
+      width: 140,
       sortable: true,
       filter: "agTextColumnFilter",
       cellStyle: { padding: "0 12px", display: "flex", alignItems: "center" },
@@ -93,7 +119,7 @@ const ProductOverview = () => {
     {
       headerName: "REVISION NO",
       field: "RevNo",
-      width: 200,
+      width: 140,
       sortable: true,
       filter: "agNumberColumnFilter",
       cellStyle: { padding: "0 12px", display: "flex", alignItems: "center" },
@@ -102,63 +128,71 @@ const ProductOverview = () => {
       headerName: "PROCESSES",
       field: "Processes",
       flex: 2,
+      minWidth: 250,
       cellRenderer: (params) => {
         if (!params.data.Processes || !params.data.Processes.length)
-          return <Text type="secondary">No steps</Text>;
+          return <Text type="secondary">No processes assigned</Text>;
+        
         return (
-          <ul style={{ margin: 0, paddingLeft: 16 }}>
-            {params.data.Processes.map((p, i) => (
-              <li key={i}>{p}</li>
-            ))}
-          </ul>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "4px" }}>
+            {params.data.Processes.map((p, i) => {
+              const processInfo = availableProcesses.find(proc => proc.Name === p);
+              const color = processInfo ? processColors[processInfo.Department] : "default";
+              
+              return (
+                <Tag 
+                  key={i} 
+                  color={color}
+                  style={{ 
+                    margin: 0, 
+                    borderRadius: "12px",
+                    padding: "2px 8px",
+                    fontSize: "12px"
+                  }}
+                >
+                  {p}
+                </Tag>
+              );
+            })}
+          </div>
         );
       },
     },
     {
       headerName: "ACTIONS",
-      width: 200,
+      width: 120,
+      pinned: "right",
       cellStyle: {
         display: "flex",
         alignItems: "center",
-        justifyContent: "flex-start",
+        justifyContent: "center",
         padding: "0 12px",
       },
       cellRenderer: (params) => (
         <div style={{ display: "flex", gap: "8px" }}>
           <Tooltip title="Edit Product">
             <Button
-              type="primary"
+              type="text"
               shape="circle"
-              icon={<EditOutlined />}
+              icon={<EditOutlined style={{ color: "#1890ff" }} />}
               size="small"
               onClick={() => handleEdit(params.data)}
-              style={{
-                backgroundColor: "#1890ff",
-                borderColor: "#1890ff",
-              }}
             />
           </Tooltip>
           <Tooltip title="Delete Product">
             <Popconfirm
-              title="Are you sure to delete this product?"
+              title="Delete this product?"
+              description="This action cannot be undone."
               onConfirm={() => handleDelete(params.data.ProductId)}
-              okText={
-                <>
-                  <CheckOutlined /> Yes
-                </>
-              }
-              cancelText={
-                <>
-                  <CloseOutlined /> No
-                </>
-              }
+              okText="Yes"
+              cancelText="No"
               placement="left"
-              icon={<DeleteOutlined style={{ color: "#ff4d4f" }} />}
+              okButtonProps={{ danger: true }}
             >
               <Button
-                type="primary"
+                type="text"
                 shape="circle"
-                icon={<DeleteOutlined />}
+                icon={<DeleteOutlined style={{ color: "#ff4d4f" }} />}
                 size="small"
                 danger
               />
@@ -175,6 +209,18 @@ const ProductOverview = () => {
       const response = await axios.get(`${API_URL}/all`);
       setProducts(response.data.data);
       setFilteredProducts(response.data.data);
+      
+      // Calculate statistics
+      const totalProducts = response.data.data.length;
+      const productsWithProcesses = response.data.data.filter(p => p.Processes && p.Processes.length > 0).length;
+      const totalProcesses = response.data.data.reduce((acc, product) => acc + (product.Processes ? product.Processes.length : 0), 0);
+      const averageProcesses = totalProducts > 0 ? (totalProcesses / totalProducts).toFixed(1) : 0;
+      
+      setStats({
+        totalProducts,
+        productsWithProcesses,
+        averageProcesses
+      });
     } catch (error) {
       showToast("Failed to fetch products", "error");
     } finally {
@@ -183,13 +229,13 @@ const ProductOverview = () => {
   };
 
   const fetchProcesses = async () => {
-  try {
-    const response = await axios.get("http://localhost:8090/processes/all");
-    setAvailableProcesses(response.data.data || []);
-  } catch (error) {
-    showToast("Failed to fetch processes", "error");
-  }
-};
+    try {
+      const response = await axios.get("http://localhost:8090/processes/all");
+      setAvailableProcesses(response.data.data || []);
+    } catch (error) {
+      showToast("Failed to fetch processes", "error");
+    }
+  };
 
   const handleSearch = (value) => {
     setSearchText(value);
@@ -275,168 +321,288 @@ const ProductOverview = () => {
   }, []);
 
   return (
-    <div style={{ padding: "24px" }}>
+    <div style={{ padding: "24px", background: "#f5f7fa", minHeight: "100vh" }}>
       <ToastContainer />
 
-      <Card
-        bordered={false}
-        title={
-          <Row justify="space-between" align="middle">
-            <Col>
-              <div style={{ display: "flex", alignItems: "center" }}>
-                <FileTextOutlined
-                  style={{ color: "#1890ff", fontSize: 28, marginRight: 12 }}
-                />
-                <div>
-                  <Title level={4} style={{ margin: 0, color: "#1d1d1d" }}>
-                    Product Management
-                  </Title>
-                  <Text type="secondary">
-                    Manage all Product records in the system
-                  </Text>
+      <Row gutter={[24, 24]}>
+        <Col span={24}>
+          <Card
+            bordered={false}
+            style={{
+              borderRadius: "12px",
+              boxShadow: "0 4px 12px rgba(0,0,0,0.05)",
+            }}
+            bodyStyle={{ padding: "24px" }}
+          >
+            <Row justify="space-between" align="middle">
+              <Col>
+                <div style={{ display: "flex", alignItems: "center" }}>
+                  <div style={{
+                    background: "linear-gradient(135deg, #1890ff 0%, #096dd9 100%)",
+                    borderRadius: "12px",
+                    width: "48px",
+                    height: "48px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    marginRight: "16px"
+                  }}>
+                    <FileTextOutlined style={{ color: "white", fontSize: "24px" }} />
+                  </div>
+                  <div>
+                    <Title level={3} style={{ margin: 0, color: "#1d1d1d" }}>
+                      Product Management
+                    </Title>
+                    <Text type="secondary">
+                      Manage all product records and their manufacturing processes
+                    </Text>
+                  </div>
                 </div>
-              </div>
-            </Col>
-            <Col>
-              <Space>
-                <Input
-                  placeholder="Search Products..."
-                  prefix={<SearchOutlined />}
-                  allowClear
-                  onChange={(e) => handleSearch(e.target.value)}
-                  style={{
-                    width: 280,
-                    background: "#f5f7fa",
-                    borderColor: "#e6eaf1",
-                  }}
-                  size="large"
+              </Col>
+              <Col>
+                <Space>
+                  <Input
+                    placeholder="Search products..."
+                    prefix={<SearchOutlined />}
+                    allowClear
+                    onChange={(e) => handleSearch(e.target.value)}
+                    style={{
+                      width: 280,
+                      background: "#ffffff",
+                      borderColor: "#e6eaf1",
+                      borderRadius: "8px"
+                    }}
+                    size="large"
+                  />
+                  <Button
+                    type="primary"
+                    icon={<PlusOutlined />}
+                    size="large"
+                    style={{
+                      background: "linear-gradient(135deg, #13c2c2 0%, #08979c 100%)",
+                      border: "none",
+                      fontWeight: 500,
+                      borderRadius: "8px",
+                      boxShadow: "0 2px 8px rgba(19, 194, 194, 0.3)"
+                    }}
+                    onClick={() => {
+                      setIsModalVisible(true);
+                      setEditingId(null);
+                      form.resetFields();
+                    }}
+                  >
+                    Add Product
+                  </Button>
+                </Space>
+              </Col>
+            </Row>
+          </Card>
+        </Col>
+
+        {/* Statistics Row */}
+        <Col span={24}>
+          <Row gutter={[16, 16]}>
+            <Col xs={24} sm={8}>
+              <Card bordered={false} style={{ borderRadius: "12px", background: "linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%)" }}>
+                <Statistic
+                  title="Total Products"
+                  value={stats.totalProducts}
+                  prefix={<AppstoreOutlined style={{ color: "#52c41a" }} />}
+                  valueStyle={{ color: "#52c41a" }}
                 />
-                <Button
-                  type="primary"
-                  icon={<PlusOutlined />}
-                  size="large"
-                  style={{
-                    backgroundColor: "#13c2c2",
-                    borderColor: "#13c2c2",
-                    fontWeight: 500,
-                  }}
-                  onClick={() => {
-                    setIsModalVisible(true);
-                    setEditingId(null);
-                    form.resetFields();
-                  }}
-                >
-                  Add Product
-                </Button>
-              </Space>
+              </Card>
+            </Col>
+            <Col xs={24} sm={8}>
+              <Card bordered={false} style={{ borderRadius: "12px", background: "linear-gradient(135deg, #e6f7ff 0%, #bae7ff 100%)" }}>
+                <Statistic
+                  title="With Processes"
+                  value={stats.productsWithProcesses}
+                  suffix={`/ ${stats.totalProducts}`}
+                  prefix={<ApartmentOutlined style={{ color: "#1890ff" }} />}
+                  valueStyle={{ color: "#1890ff" }}
+                />
+              </Card>
+            </Col>
+            <Col xs={24} sm={8}>
+              <Card bordered={false} style={{ borderRadius: "12px", background: "linear-gradient(135deg, #fff2e8 0%, #ffd8bf 100%)" }}>
+                <Statistic
+                  title="Avg. Processes"
+                  value={stats.averageProcesses}
+                  prefix={<BarcodeOutlined style={{ color: "#fa8c16" }} />}
+                  valueStyle={{ color: "#fa8c16" }}
+                />
+              </Card>
             </Col>
           </Row>
-        }
-        bodyStyle={{ padding: "16px 0 0 0", backgroundColor: "#ffffff" }}
-        style={{
-          borderRadius: 8,
-          boxShadow: "0 2px 8px rgba(0,0,0,0.08)",
-        }}
-      >
-        <div
-          className="ag-theme-alpine"
-          style={{
-            height: "calc(100vh - 220px)",
-            width: "100%",
-          }}
-        >
-          <AgGridReact
-            ref={gridRef}
-            rowData={filteredProducts}
-            columnDefs={columnDefs}
-            pagination={true}
-            paginationPageSize={20}
-            loading={loading}
-            animateRows={true}
-            suppressCellFocus={true}
-            popupParent={typeof document !== "undefined" ? document.body : undefined}
-            defaultColDef={{
-              resizable: true,
-              sortable: true,
-              filter: true,
-              flex: 1,
-              minWidth: 150,
+        </Col>
+
+        <Col span={24}>
+          <Card
+            bordered={false}
+            style={{
+              borderRadius: "12px",
+              boxShadow: "0 4px 12px rgba(0,0,0,0.05)",
             }}
-            overlayLoadingTemplate={
-              '<span class="ag-overlay-loading-center">Loading Products...</span>'
-            }
-            overlayNoRowsTemplate={
-              '<span class="ag-overlay-no-rows-center">No Products found</span>'
-            }
-            getRowHeight={() => 48}
-          />
-        </div>
-      </Card>
+            bodyStyle={{ padding: "16px 0 0 0" }}
+          >
+            <div
+              className="ag-theme-alpine"
+              style={{
+                height: "calc(100vh - 320px)",
+                width: "100%",
+                borderRadius: "0 0 12px 12px",
+                overflow: "hidden"
+              }}
+            >
+              <AgGridReact
+                ref={gridRef}
+                rowData={filteredProducts}
+                columnDefs={columnDefs}
+                pagination={true}
+                paginationPageSize={20}
+                loading={loading}
+                animateRows={true}
+                suppressCellFocus={true}
+                popupParent={typeof document !== "undefined" ? document.body : undefined}
+                defaultColDef={{
+                  resizable: true,
+                  sortable: true,
+                  filter: true,
+                  flex: 1,
+                  minWidth: 120,
+                }}
+                overlayLoadingTemplate={
+                  '<span class="ag-overlay-loading-center">Loading Products...</span>'
+                }
+                overlayNoRowsTemplate={
+                  '<span class="ag-overlay-no-rows-center">No Products found</span>'
+                }
+                getRowHeight={() => 60}
+              />
+            </div>
+          </Card>
+        </Col>
+      </Row>
 
       <Modal
         title={
           <div style={{ display: "flex", alignItems: "center" }}>
-            {editingId ? (
-              <EditOutlined
-                style={{ color: "#1890ff", fontSize: 20, marginRight: 8 }}
-              />
-            ) : (
-              <PlusOutlined
-                style={{ color: "#13c2c2", fontSize: 20, marginRight: 8 }}
-              />
-            )}
-            <span style={{ fontSize: 18, fontWeight: 500 }}>
-              {editingId ? "Edit Product" : "Add Product"}
+            <div style={{
+              background: editingId ? "#1890ff" : "#13c2c2",
+              borderRadius: "8px",
+              width: "32px",
+              height: "32px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              marginRight: "12px"
+            }}>
+              {editingId ? (
+                <EditOutlined style={{ color: "white", fontSize: "16px" }} />
+              ) : (
+                <PlusOutlined style={{ color: "white", fontSize: "16px" }} />
+              )}
+            </div>
+            <span style={{ fontSize: "18px", fontWeight: 500 }}>
+              {editingId ? "Edit Product" : "Add New Product"}
             </span>
           </div>
         }
-        visible={isModalVisible}
+        open={isModalVisible}
         onOk={handleSubmit}
         onCancel={handleCancel}
         confirmLoading={loading}
         width={700}
-      >
-        <Form form={form} layout="vertical" size="large">
-          <Form.Item
-            label="Product ID"
-            name="ProductId"
+        footer={[
+          <Button key="cancel" onClick={handleCancel} size="large">
+            Cancel
+          </Button>,
+          <Button 
+            key="submit" 
+            type="primary" 
+            loading={loading} 
+            onClick={handleSubmit}
+            size="large"
+            style={{
+              background: "linear-gradient(135deg, #13c2c2 0%, #08979c 100%)",
+              border: "none",
+              fontWeight: 500,
+              borderRadius: "6px"
+            }}
           >
-            <Input placeholder="Auto-generated" disabled />
-          </Form.Item>
+            {editingId ? "Update Product" : "Create Product"}
+          </Button>,
+        ]}
+      >
+        <Divider style={{ margin: "16px 0" }} />
+        
+        <Form form={form} layout="vertical" size="large" style={{ marginTop: "16px" }}>
+          <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item
+                label="Product ID"
+                name="ProductId"
+              >
+                <Input 
+                  placeholder="Auto-generated" 
+                  disabled 
+                  prefix={<NumberOutlined />}
+                />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item
+                label="Revision No"
+                name="RevNo"
+                rules={[{ required: true, message: "Please enter revision number!" }]}
+              >
+                <Input 
+                  type="number" 
+                  placeholder="Enter revision number" 
+                  prefix={<CheckCircleOutlined />}
+                />
+              </Form.Item>
+            </Col>
+          </Row>
 
           <Form.Item
             label="Name"
             name="Name"
             rules={[{ required: true, message: "Please enter product name!" }]}
           >
-            <Input placeholder="Enter product name" />
+            <Input 
+              placeholder="Enter product name" 
+              prefix={<FileTextOutlined />}
+            />
           </Form.Item>
 
-          <Form.Item
-            label="Code"
-            name="Code"
-            rules={[{ required: true, message: "Please enter product code!" }]}
-          >
-            <Input placeholder="Enter product code" />
-          </Form.Item>
+          <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item
+                label="Code"
+                name="Code"
+                rules={[{ required: true, message: "Please enter product code!" }]}
+              >
+                <Input 
+                  placeholder="Enter product code" 
+                  prefix={<BarcodeOutlined />}
+                />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item
+                label="Model"
+                name="Model"
+                rules={[{ required: true, message: "Please enter product model!" }]}
+              >
+                <Input 
+                  placeholder="Enter product model" 
+                  prefix={<AppstoreOutlined />}
+                />
+              </Form.Item>
+            </Col>
+          </Row>
 
-          <Form.Item
-            label="Model"
-            name="Model"
-            rules={[{ required: true, message: "Please enter product model!" }]}
-          >
-            <Input placeholder="Enter product model" />
-          </Form.Item>
-
-          <Form.Item
-            label="Revision No"
-            name="RevNo"
-            rules={[{ required: true, message: "Please enter revision number!" }]}
-          >
-            <Input type="number" placeholder="Enter revision number" />
-          </Form.Item>
-
-          {/* Extra: Dynamic Processes */}
           <Form.Item
             label="Processes"
             name="Processes"
@@ -449,15 +615,23 @@ const ProductOverview = () => {
               showSearch
               optionFilterProp="children"
               style={{ width: "100%" }}
+              suffixIcon={<ApartmentOutlined />}
             >
               {availableProcesses.map((proc) => (
                 <Select.Option key={proc.OpNo} value={proc.Name}>
-                  {proc.Name} ({proc.Department})
+                  <div style={{ display: "flex", alignItems: "center" }}>
+                    <Tag 
+                      color={processColors[proc.Department]} 
+                      style={{ marginRight: "8px", borderRadius: "10px" }}
+                    >
+                      {proc.Department}
+                    </Tag>
+                    {proc.Name}
+                  </div>
                 </Select.Option>
               ))}
             </Select>
           </Form.Item>
-
         </Form>
       </Modal>
     </div>

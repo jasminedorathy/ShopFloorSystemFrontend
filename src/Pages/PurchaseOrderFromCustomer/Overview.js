@@ -716,7 +716,7 @@ const PurchaseOrderOverview = () => {
                 Purchase Order Management
               </Title>
               <Text type="secondary">
-                Manage all purchase orders from customers in the system
+                Manage all purchase orders to suppliers in the system
               </Text>
             </Col>
             <Col>
