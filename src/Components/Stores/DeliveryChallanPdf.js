@@ -3,6 +3,8 @@ import { Modal, Button, Typography } from "antd";
 import { DownloadOutlined, PrinterOutlined, CloseOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 import logo from "../../Assets/logo.png";
+import html2pdf from "html2pdf.js";
+
 
 const { Text, Title } = Typography;
 
@@ -31,9 +33,12 @@ const DeliveryChallanPDF = ({ visible, onCancel, data }) => {
     window.location.reload();
   };
 
-  const handleDownload = () => {
-    handlePrint();
-  };
+  
+    const handleDownload = () => {
+  const element = document.getElementById("delivery-challan-pdf");
+  html2pdf().from(element).save(`DeliveryChallan_${data.DCId || "NA"}.pdf`);
+};
+  
 
   return (
     <Modal
