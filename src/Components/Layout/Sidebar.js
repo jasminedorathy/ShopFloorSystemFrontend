@@ -200,6 +200,7 @@ const Sidebar = () => {
             label: "Material Issue Voucher",
             starred: true,
           },
+          { icon: FileText, label: "Delivery Challan", starred: true },
         ],
       },
     },
@@ -516,7 +517,11 @@ const Sidebar = () => {
             navigate("/inward-form");
           } else if (action.label === "Material Request Form") {
             navigate("/stores/mrf");
-          } 
+          } else if (action.label === "Delivery Challan") {
+            navigate("/stores/delivery-challan");
+          }
+
+
            else if (action.onClick) {
             action.onClick();
           }
