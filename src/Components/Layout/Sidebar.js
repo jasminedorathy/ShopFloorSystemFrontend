@@ -201,6 +201,7 @@ const Sidebar = () => {
             starred: true,
           },
           { icon: FileText, label: "Delivery Challan", starred: true },
+          { icon: FileText, label: "Shelf Life Item Tracker", starred: true },
         ],
       },
     },
@@ -519,6 +520,11 @@ const Sidebar = () => {
             navigate("/stores/mrf");
           } else if (action.label === "Delivery Challan") {
             navigate("/stores/delivery-challan");
+
+          }else if (action.label === "Material Issue Voucher") {
+            navigate("/stores/miv");
+          }else if (action.label === "Shelf Life Item Tracker") {
+            navigate("/stores/shelf-life-tracking");
           }
 
 

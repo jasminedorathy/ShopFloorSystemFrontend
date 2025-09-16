@@ -50,6 +50,8 @@ import WorkOrderFromCustomerPdf from "./Pages/WorkOrderFromCustomer/pdf";
 import InwardForm from "./Components/Stores/InwardForm";
 import Mrf from "./Components/Stores/Mrf";
 import DeliveryChallan from "./Components/Stores/deliveryChallan";
+import MIVManagement from "./Components/Stores/Miv";
+import ShelfLifeItemTracker from "./Components/Stores/ShelfLifeItemTracker";
 
 
 
@@ -367,6 +369,26 @@ const AppRoutes = () => {
           <ProtectedRoute>
             <Layout>
               <DeliveryChallan />
+            </Layout>
+          </ProtectedRoute>
+        }
+      />    
+      <Route
+        path="/stores/miv"
+        element={
+          <ProtectedRoute>
+            <Layout>
+              <MIVManagement />
+            </Layout>
+          </ProtectedRoute>
+        }
+      />    
+      <Route
+        path="/stores/shelf-life-tracking"
+        element={
+          <ProtectedRoute>
+            <Layout>
+              <ShelfLifeItemTracker />
             </Layout>
           </ProtectedRoute>
         }
