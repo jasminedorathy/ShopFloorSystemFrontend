@@ -589,7 +589,7 @@ const ShelfLifeItemTracker = () => {
                 <Select placeholder="Select supplier" loading={optionsLoading}>
                   {suppliers.map(supplier => (
                     <Option key={supplier.SupplierId} value={supplier.SupplierId}>
-                      {supplier.Name}
+                      {supplier.SupplierName}
                     </Option>
                   ))}
                 </Select>
@@ -751,7 +751,7 @@ const ShelfLifeItemTracker = () => {
                 <br />
                 <Text>
                   {viewingData.supplier ? 
-                    `${viewingData.supplier.Name}` : 
+                    `${viewingData.supplier.SupplierName}` : 
                     "N/A"
                   }
                 </Text>
