@@ -559,7 +559,7 @@ const MRFManagement = () => {
                 <Select placeholder="Select work order" loading={optionsLoading}>
                   {workOrders.map(wo => (
                     <Option key={wo.WorkOrderId} value={wo.WorkOrderId}>
-                      {wo.WorkOrderId} - {wo.ProjectName}
+                      {wo.WorkOrderId}
                     </Option>
                   ))}
                 </Select>
