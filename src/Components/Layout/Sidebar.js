@@ -142,7 +142,7 @@ const Sidebar = () => {
           { icon: FileText, label: "Product Overview", starred: true },
           {
             icon: FileText,
-            label: "Internal Work Order Overview",
+            label: "Work Order to Supplier Overview",
             starred: true,
           },
           {
@@ -157,7 +157,7 @@ const Sidebar = () => {
           { icon: FileText, label: "Create new Product", starred: true },
           {
             icon: FileText,
-            label: "Create new InternalWorkOrder",
+            label: "Create new WorkOrderToSupplier",
             starred: true,
           },
           {
@@ -405,8 +405,8 @@ const Sidebar = () => {
             navigate("/purchase-order-to-supplier/overview");
           } else if (page.label === "Purchase Order from Customer Overview") {
             navigate("/purchase-order-from-customer/overview");
-          } else if (page.label === "Internal Work Order Overview") {
-            navigate("/internal-work-order");
+          } else if (page.label === "Work Order to Supplier Overview") {
+            navigate("/WorkOrder-to-supplier/overview");
           } else if (page.label === "Work Order From Customer Overview") {
             navigate("/WorkOrder-from-customer/overview");
           } else if (page.onClick) {
@@ -510,8 +510,8 @@ const Sidebar = () => {
             navigate("/purchase-order-from-customer/overview");
           } else if (action.label === "Create new Product") {
             navigate("/product");
-          } else if (action.label === "Create new InternalWorkOrder") {
-            navigate("/internal-work-order");
+          } else if (action.label === "Create new WorkOrderToSupplier") {
+            navigate("/WorkOrder-to-supplier/add-edit");
           } else if (action.label === "Create new WorkOrderFromCustomer") {
             navigate("/WorkOrder-from-customer/add-edit");
           } else if (action.label === "Goods Recieved Note") {

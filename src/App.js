@@ -47,6 +47,13 @@ import WorkOrderFromCustomerOverview from "./Pages/WorkOrderFromCustomer/Overvie
 import WorkOrderFromCustomerAddEdit from "./Pages/WorkOrderFromCustomer/AddEdit";
 import WorkOrderFromCustomerPdf from "./Pages/WorkOrderFromCustomer/pdf";
 
+
+import EditWorkOrderToSupplier from "./Pages/WorkOrderToSupplier/Edit";
+import WorkOrderToSupplierOverview from "./Pages/WorkOrderToSupplier/Overview";
+import NewWorkOrderToSupplier from "./Pages/WorkOrderToSupplier/New";
+import WorkOrderToSupplierPDFTemplate from "./Pages/WorkOrderToSupplier/pdf";
+
+
 import InwardForm from "./Components/Stores/InwardForm";
 import Mrf from "./Components/Stores/Mrf";
 import DeliveryChallan from "./Components/Stores/deliveryChallan";
@@ -340,6 +347,63 @@ const AppRoutes = () => {
           </ProtectedRoute>
         }
       />
+
+       <Route
+        path="/WorkOrder-to-supplier/edit"
+        element={
+          <ProtectedRoute>
+            <Layout>
+              < EditWorkOrderToSupplier />
+            </Layout>
+          </ProtectedRoute>
+        }
+      />
+
+        <Route
+        path="/WorkOrder-to-supplier/Overview"
+        element={
+          <ProtectedRoute>
+            <Layout>
+              <WorkOrderToSupplierOverview />
+            </Layout>
+          </ProtectedRoute>
+        }
+      />
+bbbb <Route
+        path="/WorkOrder-to-supplier/New"
+        element={
+          <ProtectedRoute>
+            <Layout>
+              <NewWorkOrderToSupplier/>
+            </Layout>
+          </ProtectedRoute>
+        }
+      />
+
+
+      <Route
+        path="/WorkOrder-to-supplier/pdf"
+        element={
+          <ProtectedRoute>
+            <Layout>
+              <WorkOrderToSupplierPDFTemplate/>
+            </Layout>
+          </ProtectedRoute>
+        }
+      />
+
+ 
+       {/* <Route
+        path="/WorkOrder-to-supplier/WorkOrderToSupplierPage"
+        element={
+          <ProtectedRoute>
+            <Layout>
+              <WorkOrderToSupplierPage/>
+            </Layout>
+          </ProtectedRoute>
+        }
+      /> */}
+
 
       <Route
         path="/inward-form"
