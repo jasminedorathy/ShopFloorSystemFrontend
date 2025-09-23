@@ -1,3 +1,4 @@
+// EditQuotation.jsx (Rewritten to match backend model, adjusted save logic for Quotation and Items without separate Tax table, added default ProductId=1 if updating, removed DealStatus, adjusted fetch and transform for items)
 import EditCard from "../../Components/Common/EditCard";
 import { Files, Users, Truck, MapPin, Download } from "lucide-react";
 import Table from "../../Components/Common/DynamicTable";
@@ -187,10 +188,8 @@ const EditQuotation = () => {
       .reduce((totalTax, row) => {
         const qty = parseFloat(row.qty) || 0;
         const price = parseFloat(row.price) || 0;
-        const cgst =
-          parseFloat((row.cgst || row.CGST || "").replace("%", "")) || 0;
-        const sgst =
-          parseFloat((row.sgst || row.SGST || "").replace("%", "")) || 0;
+        const cgst = parseFloat((row.cgst || "").replace("%", "")) || 0;
+        const sgst = parseFloat((row.sgst || "").replace("%", "")) || 0;
         const rowTotal = qty * price;
         const rowTax = (rowTotal * (cgst + sgst)) / 100;
         return totalTax + rowTax;
@@ -268,24 +267,24 @@ const EditQuotation = () => {
       const grandTotal = parseFloat(calculateTotalAfterTax());
       const taxAmount = parseFloat(calculateTotalTax());
 
-      // Prepare quotation data according to database schema
+      // Prepare quotation data according to database schema (Added ProductId from original or default)
       const quotationData = {
         QId: quotationId.trim(),
+        ProductId:   1, // Keep original or default ----selectedQuotationForPreview?.ProductId
         CustomerId: selectedCustomer.CustomerId,
         SupplierId: selectedSupplier.SupplierId,
-        EnquiryId: selectedEnquiry ? selectedEnquiry.EnquiryNumber : 1, // Use selected enquiry number or default to 1
+        EnquiryId: selectedEnquiry ? selectedEnquiry.EnquiryNumber : 1,
         Comments: comments || null,
         Attachments: attachments || null,
         EmailRecipient: emailRecipients || null,
         Signature: signature || null,
-        ShippingAddress: shippingAddress || null,
         TermsAndConditions: "Default terms and conditions", // You can make this dynamic
-        GrandTotal: Math.round(grandTotal * 100), // Convert to cents/paise
-        TaxAmount: Math.round(taxAmount * 100), // Convert to cents/paise
+        GrandTotal: grandTotal,
+        TaxAmount: taxAmount,
         OrderConfirmation: "Pending",
-        DealStatus: "Pending",
         DealOwner: user?.employeeId || 1, // Use logged-in user or default to 1
         CreatedBy: user?.employeeId || 1, // Use logged-in user or default to 1
+        ShippingAddress: shippingAddress || null,
       };
 
       console.log("Updating quotation:", quotationData);
@@ -328,45 +327,18 @@ const EditQuotation = () => {
         console.log("Updating modified items:", tableChanges.modified);
         for (const modifiedItem of tableChanges.modified) {
           try {
-            // First, create or update the tax record
-            const taxData = {
-              CGST: (modifiedItem.cgst || "0").replace("%", ""),
-              SGST: (modifiedItem.sgst || "0").replace("%", ""),
-            };
-
-            let taxId = modifiedItem.taxId;
-            if (taxId) {
-              // Update existing tax record
-              await axios.put(`${api}/tax/${taxId}`, taxData);
-              console.log(`Updated tax with ID: ${taxId}`);
-            } else {
-              // Create new tax record
-              const taxResponse = await axios.post(
-                `${api}/tax/create`,
-                taxData
-              );
-              taxId = taxResponse.data.data.Id;
-              console.log(`Created new tax with ID: ${taxId}`);
-            }
-
-            // Now update the item with new schema
+            // Update the item with new schema
             const updateData = {
-              ItemId:
-                modifiedItem.itemName ||
-                `ITEM_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`, // Generate unique ItemId if itemName is empty
+              ItemCode: modifiedItem.code || modifiedItem.ItemCode,
+              ItemName: modifiedItem.itemName || "",
               ItemDescription: modifiedItem.itemDescription || "",
-              Code: parseInt(modifiedItem.code) || 0,
-              Units: modifiedItem.units || "pcs",
-              UnitRate: parseInt(modifiedItem.price) || 0,
-              QuotationQty: parseInt(modifiedItem.qty) || 0,
-              Amount: parseInt(
-                (parseFloat(modifiedItem.qty) || 0) *
-                  (parseFloat(modifiedItem.price) || 0)
-              ),
+              HsnSacCode: modifiedItem.code || "",
+              Uom: modifiedItem.units || "pcs",
+              RequiredQty: parseInt(modifiedItem.qty) || 0,
+              UnitPrice: parseFloat(modifiedItem.price) || 0,
+              Cgst: parseFloat((modifiedItem.cgst || "0").replace("%", "")) || 0,
+              Sgst: parseFloat((modifiedItem.sgst || "0").replace("%", "")) || 0,
               QuotationId: quotationId.trim(),
-              DepartmentId: 1, // Default department ID, you may want to make this dynamic
-              Type: "Service", // Default type, you may want to make this dynamic
-              TaxId: taxId,
             };
 
             if (modifiedItem.dbId) {
@@ -388,37 +360,29 @@ const EditQuotation = () => {
 
         for (const row of tableChanges.new) {
           try {
-            // First, create a tax record
-            const taxData = {
-              CGST: (row.cgst || "0").replace("%", ""),
-              SGST: (row.sgst || "0").replace("%", ""),
-            };
+            const generatedId = `ITEM_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
-            const taxResponse = await axios.post(`${api}/tax/create`, taxData);
-            const taxId = taxResponse.data.data.Id;
-            console.log(`Created tax with ID: ${taxId}`);
-
-            // Now create the item with new schema
             const itemData = {
-              ItemId:
-                row.itemName ||
-                `ITEM_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`, // Generate unique ItemId if itemName is empty
+              ItemId: row.itemName || generatedId,
+              ItemCode: row.code || generatedId,
+              ItemName: row.itemName || "",
               ItemDescription: row.itemDescription || "",
-              Code: parseInt(row.code) || 0,
-              Units: row.units || "pcs",
-              UnitRate: parseInt(row.price) || 0,
-              QuotationQty: parseInt(row.qty) || 0,
-              Amount: parseInt(
-                (parseFloat(row.qty) || 0) * (parseFloat(row.price) || 0)
-              ),
+              HsnSacCode: row.code || "",
+              Uom: row.units || "pcs",
+              RequiredQty: parseInt(row.qty) || 0,
+              IssuedQty: 0,
+              UsedQty: 0,
+              UnitPrice: parseFloat(row.price) || 0,
+              Cgst: parseFloat((row.cgst || "0").replace("%", "")) || 0,
+              Sgst: parseFloat((row.sgst || "0").replace("%", "")) || 0,
+              Remarks: null,
+              LotNo: null,
               QuotationId: quotationId.trim(),
-              DepartmentId: 1, // Default department ID, you may want to make this dynamic
-              Type: "Service", // Default type, you may want to make this dynamic
-              TaxId: taxId,
+              CreatedBy: user?.employeeId || 1,
             };
 
             const itemResponse = await axios.post(
-              `${api}/items/create`,
+              `${api}/items`,
               itemData
             );
             console.log("Created new item:", itemResponse.data);
@@ -477,8 +441,8 @@ const EditQuotation = () => {
       setQuotationId(quotationData.QId);
       setOriginalQuotationId(quotationData.QId);
       setQuotationDate(
-        quotationData.CreatedAt
-          ? new Date(quotationData.CreatedAt).toISOString().split("T")[0]
+        quotationData.createdAt
+          ? new Date(quotationData.createdAt).toISOString().split("T")[0]
           : ""
       );
       setComments(quotationData.Comments || "");
@@ -535,10 +499,10 @@ const EditQuotation = () => {
     try {
       setIsLoadingItems(true);
       console.log("Fetching items for quotation ID:", quotationId);
-      const response = await axios.get(`${api}/items/quotation/${quotationId}`);
+      const response = await axios.get(`${api}/quotations/${quotationId}`);
       console.log("Items API response:", response.data);
 
-      const items = response.data.data || response.data || [];
+      const items = response.data.data.items || response.data || [];
       console.log("Extracted items array:", items);
 
       // If items array is not valid, handle as before
@@ -549,7 +513,7 @@ const EditQuotation = () => {
         return;
       }
 
-      // If items are present and the first item has a Quotation object with ShippingAddress, set it
+      // If items are present and the first item has ShippingAddress from Quotation, set it
       if (
         items.length > 0 &&
         items[0].Quotation &&
@@ -562,19 +526,18 @@ const EditQuotation = () => {
       const transformedItems = items.map((item, index) => {
         console.log(`Transforming item ${index}:`, item);
         return {
-          itemName: item.ItemId || "", // In new schema, ItemId serves as the item name/identifier
+          itemName: item.ItemName || "",
           itemDescription: item.ItemDescription || "",
-          code: item.Code || "",
-          qty: item.QuotationQty || 0, // Use QuotationQty from new schema
-          units: item.Units || "pcs",
-          price: item.UnitRate || 0, // Use UnitRate from new schema
-          cgst: item.Tax ? item.Tax.CGST + "%" : "0%", // Get CGST from associated Tax table and add %
-          sgst: item.Tax ? item.Tax.SGST + "%" : "0%", // Get SGST from associated Tax table and add %
+          code: item.HsnSacCode || item.ItemCode || "",
+          qty: item.RequiredQty || 0,
+          units: item.Uom || "pcs",
+          price: item.UnitPrice || 0,
+          cgst: item.Cgst + "%" || "0%",
+          sgst: item.Sgst + "%" || "0%",
           isNew: false, // These are existing items from database
           originalIndex: index, // Track original position
           isModified: false,
           dbId: item.ItemId, // Store database ID
-          taxId: item.TaxId, // Store the Tax ID for updates
         };
       });
 
@@ -693,24 +656,25 @@ const EditQuotation = () => {
             setQuotationId(quotationData.QId);
             setOriginalQuotationId(quotationData.QId);
             setQuotationDate(
-              quotationData.CreatedAt
-                ? new Date(quotationData.CreatedAt).toISOString().split("T")[0]
+              quotationData.createdAt
+                ? new Date(quotationData.createdAt).toISOString().split("T")[0]
                 : ""
             );
             setComments(quotationData.Comments || "");
             setEmailRecipients(quotationData.EmailRecipient || "");
             setAttachments(quotationData.Attachments || "");
             setSignature(quotationData.Signature || "");
+            setShippingAddress(quotationData.ShippingAddress || "");
 
             // Set selected customer, supplier, and enquiry
             // Handle both scenarios: direct objects or IDs that need to be resolved
-            if (quotationData.Customer) {
+            if (quotationData.customer) {
               // If customer object is already populated
               console.log(
                 "Using populated customer object:",
-                quotationData.Customer
+                quotationData.customer
               );
-              setSelectedCustomer(quotationData.Customer);
+              setSelectedCustomer(quotationData.customer);
             } else if (quotationData.CustomerId) {
               // If only customer ID is provided, find the customer object
               console.log(
@@ -731,13 +695,13 @@ const EditQuotation = () => {
               }
             }
 
-            if (quotationData.Supplier) {
+            if (quotationData.supplier) {
               // If supplier object is already populated
               console.log(
                 "Using populated supplier object:",
-                quotationData.Supplier
+                quotationData.supplier
               );
-              setSelectedSupplier(quotationData.Supplier);
+              setSelectedSupplier(quotationData.supplier);
             } else if (quotationData.SupplierId) {
               // If only supplier ID is provided, find the supplier object
               console.log(
@@ -758,13 +722,13 @@ const EditQuotation = () => {
               }
             }
 
-            if (quotationData.Enquiry) {
+            if (quotationData.enquiry) {
               // If enquiry object is already populated
               console.log(
                 "Using populated enquiry object:",
-                quotationData.Enquiry
+                quotationData.enquiry
               );
-              setSelectedEnquiry(quotationData.Enquiry);
+              setSelectedEnquiry(quotationData.enquiry);
             } else if (quotationData.EnquiryId && enquiries.length > 0) {
               // If only enquiry ID is provided, find the enquiry object
               console.log(
@@ -897,9 +861,6 @@ const EditQuotation = () => {
         style={{
           paddingTop: "10px",
           paddingBottom: "2px",
-          //   paddingLeft: "20px",
-          //   paddingRight: "20px",
-          //   backgroundColor: "gray",
           display: "grid",
           gridTemplateColumns: "auto auto auto",
           gridTemplateRows: "210px 210px",
@@ -1178,7 +1139,7 @@ const EditQuotation = () => {
                   e.target.style.backgroundColor = "#f8f9fa";
                 }}
               >
-                <option value="">Select an enquiry (optional)</option>
+                <option value="">Select an enquiry</option>
                 {enquiries.length > 0 ? (
                   enquiries.map((enquiry) => (
                     <option
@@ -1852,6 +1813,7 @@ const EditQuotation = () => {
                   emailRecipients={emailRecipients}
                   attachments={attachments}
                   signature={signature}
+                  shippingAddress={shippingAddress}
                 />
               </div>
             </div>

@@ -1,3 +1,4 @@
+// PDFTemplate.jsx (Rewritten to use CGST and SGST separately, adjusted calculations and table columns to match backend model with Cgst/Sgst on items)
 import logo from "../../Assets/logo.png";
 
 const PDFTemplate = ({
@@ -331,10 +332,8 @@ const PDFTemplate = ({
               {selectedCustomer.CustomerName}
             </div>
             <div style={{ marginBottom: "3px" }}>
-              {/* {selectedCustomer.CustomerLocation} */}
-              Shipping address
+              {shippingAddress || selectedCustomer.CustomerLocation}
             </div>
-
             <div style={{ fontSize: "11px", color: "#666" }}>
               📞 {selectedCustomer.ContactNumber}
               {selectedCustomer.Email && ` • ✉️ ${selectedCustomer.Email}`}
@@ -584,7 +583,7 @@ const PDFTemplate = ({
                         fontSize: "11px",
                       }}
                     >
-                      {item.SGST || "0%"}
+                      {item.sgst || "0%"}
                     </td>
                     <td
                       style={{
