@@ -26,6 +26,7 @@ const DynamicTable = ({ onDataChange, initialData = [] }) => {
 
   // Initialize with data when initialData prop changes
   useEffect(() => {
+    console.log("Initial data received:", initialData);
     if (initialData && initialData.length > 0 && !hasInitialized.current) {
       // Store original items for tracking changes
       originalItems.current = initialData.map((item, index) => ({
@@ -42,8 +43,8 @@ const DynamicTable = ({ onDataChange, initialData = [] }) => {
         qty: item.qty || "",
         units: item.units || "",
         price: item.price || "",
-        cgst: item.cgst ? `${item.cgst}%` : item.CGST ? `${item.CGST}%` : "",
-        sgst: item.sgst ? `${item.sgst}%` : item.SGST ? `${item.SGST}%` : "",
+        cgst: item.cgst ? `${item.cgst}` : item.CGST ? `${item.CGST}` : "",
+        sgst: item.sgst ? `${item.sgst}` : item.SGST ? `${item.SGST}` : "",
         preTaxPrice: "",
         isNew: false, // These are existing items from database
         originalIndex: index, // Track original position/ID

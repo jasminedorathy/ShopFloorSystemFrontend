@@ -1,3 +1,4 @@
+// NewQuotation.jsx (Rewritten to match backend model, adjusted save logic for Quotation and Items without separate Tax table, added default ProductId=1 since required, removed DealStatus)
 import EditCard from "../../Components/Common/EditCard";
 import { Files, Users, Truck, MapPin, Download } from "lucide-react";
 import Table from "../../Components/Common/DynamicTable";
@@ -260,35 +261,31 @@ const NewQuotation = () => {
       console.log("Selected enquiry:", selectedEnquiry);
       console.log("User:", user);
 
-      // Prepare quotation data according to database schema
+      // Prepare quotation data according to database schema (Added default ProductId=1 since required in model)
       const quotationData = {
         QId: quotationId.trim(),
+        ProductId: 1, // Default ProductId since not in UI, adjust if needed
         CustomerId: selectedCustomer.CustomerId,
         SupplierId: selectedSupplier.SupplierId,
-        EnquiryId: selectedEnquiry
-          ? selectedEnquiry.EnquiryId ||
-            selectedEnquiry.EnquiryNumber ||
-            selectedEnquiry.id
-          : 1, // Try different ID fields
+        EnquiryId: selectedEnquiry.EnquiryNumber,
         Comments: comments || null,
         Attachments: attachments || null,
         EmailRecipient: emailRecipients || null,
         Signature: signature || null,
-        ShippingAddress: shippingAddress || null,
         TermsAndConditions: "Default terms and conditions", // You can make this dynamic
-        GrandTotal: Math.round(grandTotal), // Convert to cents/paise
-        TaxAmount: Math.round(taxAmount), // Convert to cents/paise
+        GrandTotal: grandTotal,
+        TaxAmount: taxAmount,
         OrderConfirmation: "Pending",
-        DealStatus: "Pending",
         DealOwner: user?.employeeId || 1, // Use logged-in user or default to 1
         CreatedBy: user?.employeeId || 1, // Use logged-in user or default to 1
+        ShippingAddress: shippingAddress || null,
       };
 
       console.log("Creating quotation:", quotationData, user);
 
       // Step 1: Create the quotation
       const quotationResponse = await axios.post(
-        `${api}/quotations/create`,
+        `${api}/quotations`,
         quotationData
       );
 
@@ -305,121 +302,37 @@ const NewQuotation = () => {
         JSON.stringify(quotationResponse.data, null, 2)
       );
 
-      // Get the actual quotation ID (primary key) from the response
-      // Try multiple possible locations for the ID
-      let createdQuotationId = null;
-
-      if (quotationResponse.data?.data?.id) {
-        createdQuotationId = quotationResponse.data.data.id;
-        console.log("Found quotation ID in data.id:", createdQuotationId);
-      } else if (quotationResponse.data?.data?.Id) {
-        createdQuotationId = quotationResponse.data.data.Id;
-        console.log("Found quotation ID in data.Id:", createdQuotationId);
-      } else if (quotationResponse.data?.id) {
-        createdQuotationId = quotationResponse.data.id;
-        console.log("Found quotation ID in id:", createdQuotationId);
-      } else if (quotationResponse.data?.Id) {
-        createdQuotationId = quotationResponse.data.Id;
-        console.log("Found quotation ID in Id:", createdQuotationId);
-      } else if (quotationResponse.data?.data?.QId) {
-        // If the response contains the QId, we might need to fetch the actual ID
-        console.log(
-          "Only found QId, will use QId for now:",
-          quotationResponse.data.data.QId
-        );
-        createdQuotationId = quotationResponse.data.data.QId;
-      } else if (quotationResponse.data?.QId) {
-        console.log(
-          "Only found QId at root level:",
-          quotationResponse.data.QId
-        );
-        createdQuotationId = quotationResponse.data.QId;
-      }
-
-      if (!createdQuotationId) {
-        console.error(
-          "Could not find quotation ID in response. Response structure:",
-          quotationResponse.data
-        );
-
-        // Fallback: try to fetch the quotation by QId to get the primary key
-        try {
-          console.log(
-            "Attempting to fetch quotation by QId:",
-            quotationId.trim()
-          );
-          const fetchResponse = await axios.get(`${api}/quotations/all`);
-          const quotations = fetchResponse.data?.data || [];
-          const createdQuotation = quotations.find(
-            (q) => q.QId === quotationId.trim()
-          );
-
-          if (
-            createdQuotation &&
-            (createdQuotation.id || createdQuotation.Id)
-          ) {
-            createdQuotationId = createdQuotation.id || createdQuotation.Id;
-            console.log(
-              "Found quotation ID via fallback fetch:",
-              createdQuotationId
-            );
-          } else {
-            console.error(
-              "Could not find quotation in database with QId:",
-              quotationId.trim()
-            );
-            throw new Error(
-              "Could not get quotation ID from response or database lookup"
-            );
-          }
-        } catch (fetchError) {
-          console.error("Fallback fetch failed:", fetchError);
-          throw new Error("Could not get quotation ID from response");
-        }
-      }
-
-      console.log("Using quotation ID for items:", createdQuotationId);
+      const createdQId = quotationData.QId;
 
       // Step 2: Save all items to database with new schema
       console.log("Saving items with new schema...");
 
       for (const row of validItems) {
         try {
-          // First, create a tax record with unique identifier based on quotation ID
-          const uniqueTaxId = quotationId.replace("SQ", "");
-          console.log(uniqueTaxId); // Remove "SQ" prefix to make it unique
-          const taxData = {
-            TaxId: uniqueTaxId,
-            CGST: (row.cgst || "0").replace("%", ""),
-            SGST: (row.sgst || "0").replace("%", ""),
-          };
 
-          const taxResponse = await axios.post(`${api}/tax/create`, taxData);
-          const taxId = taxResponse.data.data.Id;
-          console.log(`Created tax with ID: ${taxId}`);
-
-          // Now create the item with new schema
           const itemData = {
-            ItemId:
-              row.itemName ||
-              `ITEM_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`, // Generate unique ItemId if itemName is empty
+            ItemId: row.itemName || "",
+            ItemCode: row.code || "",
+            ItemName: row.itemName || "",
             ItemDescription: row.itemDescription || "",
-            Code: parseInt(row.code) || 0,
-            Units: row.units || "pcs",
-            UnitRate: parseInt(row.price) || 0,
-            QuotationQty: parseInt(row.qty) || 0,
-            Amount: parseInt(
-              (parseFloat(row.qty) || 0) * (parseFloat(row.price) || 0)
-            ),
-            QuotationId: createdQuotationId, // Use the actual quotation primary key ID
-            Type: "Service", // Default type, you may want to make this dynamic
-            TaxId: taxId,
+            HsnSacCode: row.code || "",
+            Uom: row.units || "pcs",
+            RequiredQty: parseInt(row.qty) || 0,
+            IssuedQty: 0,
+            UsedQty: 0,
+            UnitPrice: parseFloat(row.price) || 0,
+            Cgst: parseFloat((row.cgst || "0").replace("%", "")) || 0,
+            Sgst: parseFloat((row.sgst || "0").replace("%", "")) || 0,
+            Remarks: null,
+            LotNo: null,
+            QuotationId: createdQId,
+            CreatedBy: user?.employeeId || 1,
           };
 
           console.log("Creating item with data:", itemData);
 
           const itemResponse = await axios.post(
-            `${api}/items/create`,
+            `${api}/items`,
             itemData
           );
           console.log("Created new item:", itemResponse.data);
@@ -441,10 +354,6 @@ const NewQuotation = () => {
       const nextQuotationId = await generateNextQuotationId();
       setQuotationId(nextQuotationId);
 
-      // Show next quotation ID ready message with delay
-      // setTimeout(() => {
-      //   showToast(`Next quotation ID ready: ${nextQuotationId}`, "info");
-      // }, 3500);
       nav("/quotation/overview");
       // Optional: Reset form or redirect
       // You can add navigation logic here if needed
@@ -688,9 +597,6 @@ const NewQuotation = () => {
         style={{
           paddingTop: "10px",
           paddingBottom: "2px",
-          //   paddingLeft: "20px",
-          //   paddingRight: "20px",
-          //   backgroundColor: "gray",
           display: "grid",
           gridTemplateColumns: "auto auto auto",
           gridTemplateRows: "210px 210px",
@@ -1669,6 +1575,7 @@ const NewQuotation = () => {
                   emailRecipients={emailRecipients}
                   attachments={attachments}
                   signature={signature}
+                  shippingAddress={shippingAddress}
                 />
               </div>
             </div>

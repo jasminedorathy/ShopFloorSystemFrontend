@@ -46,10 +46,12 @@ const Sidebar = () => {
         exploreLink: "System Users Management",
         pages: [
           { icon: Building2, label: "Departments Overview", starred: true },
+          {icon:Building2,label:"Role Management Overview",starred:true},
           { icon: Users, label: "Employees Overview", starred: true },
         ],
         actions: [
           { icon: Building2, label: "Create new Department", starred: true },
+          {icon:Building2,label:"Create new Role",starred:true},
           { icon: Users, label: "Create new Employee", starred: true },
         ],
       },
@@ -389,7 +391,10 @@ const Sidebar = () => {
             navigate("/employee");
           } else if (page.label === "Departments Overview") {
             navigate("/department");
-          } else if (page.label === "Quotation overview") {
+          } else if (page.label === "Role Management Overview") {
+            navigate("/role-management");
+          }
+          else if (page.label === "Quotation overview") {
             navigate("/quotation/overview");
           } else if (page.label === "Product Overview") {
             navigate("/product");
@@ -492,7 +497,11 @@ const Sidebar = () => {
             navigate("/department");
           } else if (action.label === "Create new Employee") {
             navigate("/employee");
-          } else if (action.label === "Register an enquiry request") {
+          } else if (action.label === "Create new Role") {
+            navigate("/role-management");
+          }
+
+          else if (action.label === "Register an enquiry request") {
             navigate("/enquiryOverview");
           } else if (action.label === "Review enquiry request") {
             navigate("/enquiryOverview");
