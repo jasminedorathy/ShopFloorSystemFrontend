@@ -154,7 +154,7 @@ const DepartmentManagement = () => {
       },
     },
     { 
-      headerName: 'HEAD OF DEPARTMENT', 
+      headerName: 'HOD / Manager / Incharge', 
       field: 'HOD',
       flex: 1,
       minWidth: 200,
@@ -179,7 +179,7 @@ const DepartmentManagement = () => {
       }
     },
     { 
-      headerName: 'HOD EMAIL', 
+      headerName: 'EMAIL', 
       field: 'HOD.Email',
       flex: 1,
       minWidth: 220,

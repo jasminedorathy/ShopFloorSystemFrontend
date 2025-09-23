@@ -1,3 +1,4 @@
+// QuotationOverview.jsx (Rewritten to match backend model, removed DealStatus since not in model, adjusted associations and fields)
 import React, { useState, useEffect, useRef } from "react";
 import { AgGridReact } from "ag-grid-react";
 import "ag-grid-community/styles/ag-grid.css";
@@ -41,10 +42,6 @@ import { useAuth } from "../../Auth/AuthforJWT";
 import { useNavigate } from "react-router-dom";
 import PDFTemplate from "../../Components/Quotations/PdfTemplate";
 
-import { ModuleRegistry, AllCommunityModule } from "ag-grid-community";
-
-ModuleRegistry.registerModules([AllCommunityModule]);
-
 const { Title, Text } = Typography;
 const { Option } = Select;
 const { TextArea } = Input;
@@ -82,7 +79,7 @@ const QuotationOverview = () => {
     });
   };
 
-  // Enhanced column definitions for AG-Grid
+  // Enhanced column definitions for AG-Grid (Removed DealStatus column since not in backend model)
   const columnDefs = [
     {
       headerName: "QUOTATION ID",
@@ -100,12 +97,12 @@ const QuotationOverview = () => {
     },
     {
       headerName: "CUSTOMER",
-      field: "Customer.CustomerName",
+      field: "customer.CustomerName",
       width: 180,
       sortable: true,
       filter: "agTextColumnFilter",
       cellRenderer: (params) => {
-        const customerName = params.data?.Customer?.CustomerName;
+        const customerName = params.data?.customer?.CustomerName;
         const customerId = params.data?.CustomerId;
         return customerName ? (
           <div>
@@ -121,12 +118,12 @@ const QuotationOverview = () => {
     },
     {
       headerName: "SUPPLIER",
-      field: "Supplier.SupplierName",
+      field: "supplier.SupplierName",
       width: 180,
       sortable: true,
       filter: "agTextColumnFilter",
       cellRenderer: (params) => {
-        const supplierName = params.data?.Supplier?.SupplierName;
+        const supplierName = params.data?.supplier?.SupplierName;
         const supplierId = params.data?.SupplierId;
         return supplierName ? (
           <div>
@@ -142,13 +139,13 @@ const QuotationOverview = () => {
     },
     {
       headerName: "ENQUIRY",
-      field: "Enquiry.EnquiryNo",
+      field: "enquiry.EnquiryNumber",
       width: 150,
       sortable: true,
       filter: "agTextColumnFilter",
       cellRenderer: (params) => {
-        const enquiryNo = params.data?.Enquiry?.EnquiryNo;
-        const enquiryId = params.data?.Enquiry.EnquiryNumber;
+        const enquiryNo = params.data?.enquiry?.EnquiryNumber;
+        const enquiryId = params.data?.EnquiryId;
         return enquiryNo ? (
           <div>
             <div style={{ fontWeight: 500 }}>{enquiryNo}</div>
@@ -194,26 +191,14 @@ const QuotationOverview = () => {
       ),
     },
     {
-      headerName: "DEAL STATUS",
-      field: "DealStatus",
-      width: 130,
-      sortable: true,
-      filter: "agSetColumnFilter",
-      cellRenderer: (params) => (
-        <Tag color={params.value === "Confirmed" ? "success" : "warning"}>
-          {params.value?.toUpperCase() || "PENDING"}
-        </Tag>
-      ),
-    },
-    {
       headerName: "DEAL OWNER",
-      field: "DealOwnerEmployee.EmployeeName",
+      field: "dealOwner.EmployeeName",
       width: 140,
       sortable: true,
       filter: "agTextColumnFilter",
       cellRenderer: (params) => {
-        const employeeName = params.data?.DealOwnerEmployee?.EmployeeName;
-        const dealOwner = params.data?.DealOwnerEmployee.Name;
+        const employeeName = params.data?.dealOwner?.Name;
+        const dealOwner = params.data?.DealOwner;
         return employeeName ? (
           <div style={{ display: "flex", alignItems: "center" }}>
             <UserOutlined style={{ marginRight: 4, color: "#666" }} />
@@ -231,13 +216,13 @@ const QuotationOverview = () => {
     },
     {
       headerName: "CREATED BY",
-      field: "Creator.EmployeeName",
+      field: "creator.EmployeeName",
       width: 140,
       sortable: true,
       filter: "agTextColumnFilter",
       cellRenderer: (params) => {
-        const employeeName = params.data?.Creator?.EmployeeName;
-        const createdBy = params.data?.Creator.Name;
+        const employeeName = params.data?.creator?.Name;
+        const createdBy = params.data?.CreatedBy;
         return employeeName ? (
           <div style={{ display: "flex", alignItems: "center" }}>
             <UserOutlined style={{ marginRight: 4, color: "#666" }} />
@@ -255,7 +240,7 @@ const QuotationOverview = () => {
     },
     {
       headerName: "CREATED AT",
-      field: "CreatedAt",
+      field: "createdAt",
       width: 180,
       valueFormatter: (params) =>
         dayjs(params.value).format("DD MMM YYYY, hh:mm A"),
@@ -359,10 +344,14 @@ const QuotationOverview = () => {
     setLoadingItems(true);
     try {
       const response = await axios.get(
-        `http://localhost:8090/items/quotation/${quotationId}`
+        `http://localhost:8090/quotations/${quotationId}`
       );
-      const items = response.data.data || response.data || [];
-      console.log("Fetched quotation items:", items);
+      const quotationData = response.data?.data || {};
+    
+    // If backend returns only single product, wrap it as an array
+    const items = quotationData.items || 
+                  (quotationData.product ? [quotationData.product] : []);
+      console.log("Fetched quotation items:", response.data["items"]);
       setQuotationItems(items);
     } catch (error) {
       console.error("Error fetching quotation items:", error);
@@ -383,19 +372,19 @@ const QuotationOverview = () => {
           Object.values(quotation).some((field) =>
             String(field).toLowerCase().includes(value.toLowerCase())
           ) ||
-          quotation.Customer?.CustomerName?.toLowerCase().includes(
+          quotation.customer?.CustomerName?.toLowerCase().includes(
             value.toLowerCase()
           ) ||
-          quotation.Supplier?.SupplierName?.toLowerCase().includes(
+          quotation.supplier?.SupplierName?.toLowerCase().includes(
             value.toLowerCase()
           ) ||
-          quotation.Enquiry?.EnquiryNo?.toLowerCase().includes(
+          quotation.enquiry?.EnquiryNumber?.toLowerCase().includes(
             value.toLowerCase()
           ) ||
-          quotation.DealOwnerEmployee?.EmployeeName?.toLowerCase().includes(
+          quotation.dealOwner?.EmployeeName?.toLowerCase().includes(
             value.toLowerCase()
           ) ||
-          quotation.Creator?.EmployeeName?.toLowerCase().includes(
+          quotation.creator?.EmployeeName?.toLowerCase().includes(
             value.toLowerCase()
           )
       );
@@ -427,8 +416,8 @@ const QuotationOverview = () => {
   const calculateTotalBeforeTax = () => {
     return quotationItems
       .reduce((total, item) => {
-        const qty = parseFloat(item.Quantity) || 0;
-        const price = parseFloat(item.Price) || 0;
+        const qty = parseFloat(item.RequiredQty) || 0;
+        const price = parseFloat(item.UnitPrice) || 0;
         return total + qty * price;
       }, 0)
       .toFixed(2);
@@ -437,11 +426,12 @@ const QuotationOverview = () => {
   const calculateTotalTax = () => {
     return quotationItems
       .reduce((totalTax, item) => {
-        const qty = parseFloat(item.Quantity) || 0;
-        const price = parseFloat(item.Price) || 0;
-        const taxPercentage = parseFloat(item.Tax?.replace("%", "")) || 0;
+        const qty = parseFloat(item.RequiredQty) || 0;
+        const price = parseFloat(item.UnitPrice) || 0;
+        const cgst = parseFloat(item.Cgst) || 0;
+        const sgst = parseFloat(item.Sgst) || 0;
         const rowTotal = qty * price;
-        const rowTax = (rowTotal * taxPercentage) / 100;
+        const rowTax = (rowTotal * (cgst + sgst)) / 100;
         return totalTax + rowTax;
       }, 0)
       .toFixed(2);
@@ -458,11 +448,12 @@ const QuotationOverview = () => {
     return quotationItems.map((item) => ({
       itemName: item.ItemName || "",
       itemDescription: item.ItemDescription || "",
-      code: item.Code || "",
-      qty: item.Quantity || 0,
-      units: item.Units || "pcs",
-      price: item.Price || 0,
-      tax: item.Tax || "0%",
+      code: item.HsnSacCode || item.ItemCode || "",
+      qty: item.RequiredQty || 0,
+      units: item.Uom || "pcs",
+      price: item.UnitPrice || 0,
+      cgst: item.Cgst + "%" || "0%",
+      sgst: item.Sgst + "%" || "0%",
     }));
   };
 
@@ -838,13 +829,13 @@ const QuotationOverview = () => {
           <div style={{ maxHeight: "80vh", overflow: "auto" }}>
             <div className="pdf-template-content">
               <PDFTemplate
-                selectedCustomer={selectedQuotationForPreview.Customer}
-                selectedSupplier={selectedQuotationForPreview.Supplier}
-                selectedEnquiry={selectedQuotationForPreview.Enquiry}
+                selectedCustomer={selectedQuotationForPreview.customer}
+                selectedSupplier={selectedQuotationForPreview.supplier}
+                selectedEnquiry={selectedQuotationForPreview.enquiry}
                 quotationId={selectedQuotationForPreview.QId}
                 quotationDate={
-                  selectedQuotationForPreview.CreatedAt
-                    ? new Date(selectedQuotationForPreview.CreatedAt)
+                  selectedQuotationForPreview.createdAt
+                    ? new Date(selectedQuotationForPreview.createdAt)
                         .toISOString()
                         .split("T")[0]
                     : ""
@@ -859,6 +850,7 @@ const QuotationOverview = () => {
                 }
                 attachments={selectedQuotationForPreview.Attachments || ""}
                 signature={selectedQuotationForPreview.Signature || ""}
+                shippingAddress={selectedQuotationForPreview.ShippingAddress || ""}
               />
             </div>
           </div>

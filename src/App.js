@@ -59,6 +59,7 @@ import Mrf from "./Components/Stores/Mrf";
 import DeliveryChallan from "./Components/Stores/deliveryChallan";
 import MIVManagement from "./Components/Stores/Miv";
 import ShelfLifeItemTracker from "./Components/Stores/ShelfLifeItemTracker";
+import RoleManagement from "./Components/Roles/";
 
 
 
@@ -453,6 +454,17 @@ bbbb <Route
           <ProtectedRoute>
             <Layout>
               <ShelfLifeItemTracker />
+            </Layout>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/role-management"
+        element={
+          <ProtectedRoute>
+            <Layout>
+              <RoleManagement />
             </Layout>
           </ProtectedRoute>
         }
