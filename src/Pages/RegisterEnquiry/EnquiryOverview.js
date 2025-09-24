@@ -37,6 +37,7 @@ import { useAuth } from "../../Auth/AuthforJWT";
 import { Navigate, useNavigate } from "react-router-dom";
 
 import { ModuleRegistry, AllCommunityModule } from "ag-grid-community";
+import SupplierManagement from "../../Components/Supplier";
 
 ModuleRegistry.registerModules([AllCommunityModule]);
 
@@ -44,13 +45,21 @@ const { Title, Text } = Typography;
 const { TextArea } = Input;
 const { Option } = Select;
 
-const API_URL = "http://localhost:8090/enquiries";
-const CUSTOMERS_API_URL = "http://localhost:8090/customers";
+// const API_URL = "http://localhost:8090/enquiries";
+// // const CUSTOMERS_API_URL = "http://localhost:8090/customers";
+// const SUPPLIERS_API_URL = "http://localhost:8090/suppliers";
+
+const API_BASE_URL = "http://localhost:8090"; // Define a single base URL
+const API_URL = `${API_BASE_URL}/enquiries`;
+const SUPPLIERS_API_URL = `${API_BASE_URL}/supplier`;
+
 
 const RegisterEnquiry = () => {
   const { user } = useAuth();
   const [enquiries, setEnquiries] = useState([]);
-  const [customers, setCustomers] = useState([]);
+  // const [customers, setCustomers] = useState([]);
+  const [suppliers, setSuppliers] = useState([])
+  // const [suppliers, setSuppliers] = useState([]);
   const [loading, setLoading] = useState(false);
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [isReviewModalVisible, setIsReviewModalVisible] = useState(false);
@@ -107,8 +116,8 @@ const RegisterEnquiry = () => {
       },
     },
     {
-      headerName: "CUSTOMER NAME",
-      field: "Customer.CustomerName",
+      headerName: "SUPPLIER NAME",
+      field: "Supplier.SupplierName",
       width: 200,
       flex: 1,
       sortable: true,
@@ -119,17 +128,17 @@ const RegisterEnquiry = () => {
         padding: "0 12px"
       },
       cellRenderer: (params) => {
-        const customerName = params.data?.Customer?.CustomerName;
-        const customerId = params.data?.CustomerId;
-        return customerName ? (
+        const SupplierName = params.data?.Supplier?.SupplierName;
+        const SupplierId = params.data?.SupplierId;
+        return SupplierName ? (
           <div>
-            <div style={{ fontWeight: 500 }}>{customerName}</div>
+            <div style={{ fontWeight: 500 }}>{SupplierName}</div>
             <div style={{ fontSize: "12px", color: "#666" }}>
-              ID: {customerId}
+              ID: {SupplierId}
             </div>
           </div>
         ) : (
-          <Tag color="orange">Customer ID: {customerId}</Tag>
+          <Tag color="orange">Supplier ID: {SupplierId}</Tag>
         );
       },
     },
@@ -322,15 +331,23 @@ const RegisterEnquiry = () => {
     }
   };
 
-  const fetchCustomers = async () => {
-    try {
-      const response = await axios.get(`${CUSTOMERS_API_URL}/all`);
-      setCustomers(response.data.data);
-    } catch (error) {
-      showToast("Failed to fetch customers", "error");
-      console.error("Error fetching customers:", error);
+const fetchSuppliers = async () => {
+  try {
+    const response = await axios.get(`${SUPPLIERS_API_URL}/all`);
+    
+    // Check if the nested 'data' array exists before setting state
+    if (response.data && Array.isArray(response.data.data)) {
+      setSuppliers(response.data.data);
+    } else {
+      console.error("Unexpected data format received from suppliers API:", response.data);
+      showToast("Could not read supplier data from server.", "error");
     }
-  };
+  } catch (error) {
+    showToast("Failed to fetch Suppliers", "error");
+    console.error("Error fetching Suppliers:", error);
+  }
+};
+
 
   const handleSearch = (value) => {
     setSearchText(value);
@@ -341,9 +358,9 @@ const RegisterEnquiry = () => {
     const filtered = enquiries.filter(
       (enquiry) =>
         enquiry.EnquiryNumber.toString().includes(value) ||
-        enquiry.CustomerId.toString().includes(value) ||
-        (enquiry.Customer?.CustomerName &&
-          enquiry.Customer.CustomerName.toLowerCase().includes(
+        enquiry.SupplierId.toString().includes(value) ||
+        (enquiry.Supplier?.SupplierName &&
+          enquiry.Supplier.SupplierName.toLowerCase().includes(
             value.toLowerCase()
           )) ||
         (enquiry.ProductDescription &&
@@ -363,9 +380,9 @@ const RegisterEnquiry = () => {
     try {
       const values = await form.validateFields();
 
-      if (values.Date) {
-        values.Date = values.Date.toISOString();
-      }
+      // if (values.Date) {
+      //   values.Date = values.Date.toISOString();
+      // }
 
       const userId =
         user?.EmployeesId ||
@@ -427,7 +444,7 @@ const RegisterEnquiry = () => {
     form.setFieldsValue({
       EnquiryNumber: enquiry.EnquiryNumber,
       Date: enquiry.Date ? dayjs(enquiry.Date) : null,
-      CustomerId: enquiry.CustomerId,
+      SupplierId: enquiry.SupplierId,
       ProductDescription: enquiry.ProductDescription,
       EnquiryReference: enquiry.EnquiryReference,
       ReviewId: enquiry.ReviewId,
@@ -461,7 +478,7 @@ const RegisterEnquiry = () => {
 
   useEffect(() => {
     fetchEnquiries();
-    fetchCustomers();
+    fetchSuppliers();
   }, []);
 
   return (
@@ -758,15 +775,15 @@ const RegisterEnquiry = () => {
           <Row gutter={24}>
             <Col span={12}>
               <Form.Item
-                name="CustomerId"
-                label={<span style={{ fontWeight: 500 }}>Customer</span>}
+                name="SupplierId"
+                label={<span style={{ fontWeight: 500 }}>Supplier</span>}
                 rules={[
-                  { required: true, message: "Please select a customer!" },
+                  { required: true, message: "Please select a supplier!" },
                 ]}
               >
                 <Select
                   showSearch
-                  placeholder="Select a customer"
+                  placeholder="Select a Supplier"
                   optionFilterProp="children"
                   optionLabelProp="label"
                   style={{ borderRadius: 4 }}
@@ -774,19 +791,19 @@ const RegisterEnquiry = () => {
                     option.children.toLowerCase().includes(input.toLowerCase())
                   }
                 >
-                  {customers.map((customer) => (
+                  {suppliers.map((supplier) => (
                     <Option
-                      key={customer.CustomerId}
-                      value={customer.CustomerId}
-                      label={`${customer.CustomerName} - ${customer.CustomerLocation}`}
+                      key={supplier.SupplierId}
+                      value={supplier.SupplierId}
+                      label={`${supplier.SupplierName} - ${supplier.SupplierLocation}`}
                     >
                       <div>
                         <div style={{ fontWeight: 500 }}>
-                          {customer.CustomerName} - {customer.CustomerLocation}
+                          {supplier.SupplierName} - {supplier.SupplierLocation}
                         </div>
                         <div style={{ fontSize: "12px", color: "#666" }}>
-                          ID: {customer.CustomerId} | Phone:{" "}
-                          {customer.ContactNumber}
+                          ID: {supplier.SupplierId} | Phone:{" "}
+                          {supplier.ContactNumber}
                         </div>
                       </div>
                     </Option>
@@ -806,6 +823,7 @@ const RegisterEnquiry = () => {
                   style={{ borderRadius: 4 }}
                 />
               </Form.Item>
+              
             </Col>
           </Row>
 
