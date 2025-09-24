@@ -14,10 +14,15 @@ import {
   Col,
   Popconfirm,
   Tooltip,
-  Tag,
-  DatePicker,
-  InputNumber,
   Select,
+  Tag,
+  AutoComplete,
+  Spin,
+  message,
+  List,
+  Descriptions,
+  InputNumber,
+  Divider,
 } from "antd";
 import {
   PlusOutlined,
@@ -26,6 +31,13 @@ import {
   SearchOutlined,
   CheckOutlined,
   CloseOutlined,
+  EyeOutlined,
+  UserOutlined,
+  PhoneOutlined,
+  MailOutlined,
+  EnvironmentOutlined,
+  BankOutlined,
+  PercentageOutlined,
 } from "@ant-design/icons";
 import axios from "axios";
 import dayjs from "dayjs";
@@ -34,17 +46,24 @@ import "react-toastify/dist/ReactToastify.css";
 
 const { Title, Text } = Typography;
 const { TextArea } = Input;
-const { Option } = Select;
 
 const API_URL = "http://localhost:8090/supplier";
+const PINCODE_API_URL = "http://localhost:8090/customers/pincodes";
 
 const SupplierManagement = () => {
   const [suppliers, setSuppliers] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [pincodeLoading, setPincodeLoading] = useState(false);
   const [isModalVisible, setIsModalVisible] = useState(false);
+  const [isViewModalVisible, setIsViewModalVisible] = useState(false);
   const [form] = Form.useForm();
   const [editingId, setEditingId] = useState(null);
   const [filteredSuppliers, setFilteredSuppliers] = useState([]);
+  const [pincodeOptions, setPincodeOptions] = useState([]);
+  const [stateOptions, setStateOptions] = useState([]);
+  const [pincodeData, setPincodeData] = useState({});
+  const [selectedSupplier, setSelectedSupplier] = useState(null);
+  const [contactNumbers, setContactNumbers] = useState([""]);
   const gridRef = useRef();
 
   // Toast configuration
@@ -59,17 +78,89 @@ const SupplierManagement = () => {
       progress: undefined,
     });
   };
+  // Fetch pincodes from API
+    const fetchPincodes = useCallback(async (searchText = "") => {
+      setPincodeLoading(true);
+      try {
+        const response = await axios.get(
+          `${PINCODE_API_URL}${searchText ? `?search=${searchText}` : ""}`
+        );
+        const options = response.data.data.map((pincode) => ({
+          value: pincode.Pincode,
+          label: `${pincode.Pincode} - ${pincode.Location}`,
+          pincode: pincode.Pincode,
+          location: pincode.Location,
+          state: pincode.State,
+        }));
+        setPincodeOptions(options);
+        
+        // Create a mapping of pincodes to their data for validation
+        const pincodeMap = {};
+        response.data.data.forEach(pincode => {
+          pincodeMap[pincode.Pincode] = {
+            location: pincode.Location,
+            state: pincode.State
+          };
+        });
+        setPincodeData(pincodeMap);
+        
+        // Extract unique states for the dropdown
+        const uniqueStates = [...new Set(response.data.data.map(item => item.State))];
+        setStateOptions(uniqueStates.map(state => ({
+          value: state,
+          label: state
+        })));
+      } catch (error) {
+        console.error("Error fetching pincodes:", error);
+      } finally {
+        setPincodeLoading(false);
+      }
+    }, []);
+  
+    // Handle pincode search
+    const handlePincodeSearch = (value) => {
+      if (value) {
+        fetchPincodes(value);
+      } else {
+        fetchPincodes();
+      }
+    };
+  
+    // Handle pincode selection
+    const handlePincodeSelect = (value, option) => {
+      // Extract location and state from the selected pincode option
+      if (option) {
+        form.setFieldsValue({
+          SupplierLocation: option.location,
+          State: option.state,
+          Pincode: option.pincode,
+        });
+      }
+    };
+  
+    // Custom validator for pincode
+    const validatePincode = (_, value) => {
+      if (!value) {
+        return Promise.reject(new Error('Please select a pincode!'));
+      }
+      
+      // Check if the pincode exists in our pincode data
+      if (!pincodeData[value]) {
+        return Promise.reject(new Error('Please select a valid pincode from the list!'));
+      }
+      
+      return Promise.resolve();
+    };
 
-  // Column definitions for AG-Grid
+  // Enhanced column definitions for AG-Grid
   const columnDefs = [
     {
-      headerName: 'SUPPLIER ID',
-      field: 'SupplierId',
-      flex: 0.8,
-      minWidth: 120,
+      headerName: "SUPPLIER ID",
+      field: "SupplierId",
+      width: 120,
       cellClass: "vertical-middle",
       sortable: true,
-      filter: 'agNumberColumnFilter',
+      filter: "agNumberColumnFilter",
       cellStyle: { 
         padding: "0 12px",
         display: 'flex',
@@ -87,7 +178,8 @@ const SupplierManagement = () => {
       cellStyle: { 
         padding: "0 12px",
         display: 'flex',
-        alignItems: 'center'
+        alignItems: 'center',
+        fontWeight: 500 
       },
     },
     {
@@ -115,22 +207,70 @@ const SupplierManagement = () => {
         display: 'flex',
         alignItems: 'center'
       },
+      
+      
       cellRenderer: (params) =>
         params.value || <Tag color="default">Not specified</Tag>,
     },
+       {
+          headerName: "WINDOW",
+          field: "SupplierWindow",
+          flex: 1,
+          minWidth: 140,
+          cellClass: "vertical-middle",
+          filter: "agTextColumnFilter",
+          cellStyle: { 
+            padding: "0 12px",
+            display: 'flex',
+            alignItems: 'center'
+          },
+          cellRenderer: (params) =>
+            params.value || <Tag color="default">Not specified</Tag>,
+        },
     {
       headerName: "CONTACT",
       field: "ContactNumber",
       flex: 1,
       minWidth: 140,
-      cellClass: "vertical-middle text-monospace",
+      cellClass: "vertical-middle",
       cellStyle: { 
         padding: "0 12px",
         display: 'flex',
         alignItems: 'center',
-        fontFamily: 'monospace'
+      },
+      valueFormatter: (params) => {
+        if (!params.value) return "";
+        const contacts = params.value.split(",");
+        return contacts.length > 1 
+          ? `${contacts[0]} +${contacts.length - 1} more` 
+          : contacts[0];
       },
     },
+     {
+      headerName: "STATE",
+      field: "State",
+      flex: 1,
+      minWidth: 140,
+      cellClass: "vertical-middle",
+      cellStyle: { 
+        padding: "0 12px",
+        display: 'flex',
+        alignItems: 'center',
+      },
+    },
+      {
+      headerName: "PINCODE",
+      field: "Pincode",
+      flex: 1,
+      minWidth: 140,
+      cellClass: "vertical-middle",
+      cellStyle: { 
+        padding: "0 12px",
+        display: 'flex',
+        alignItems: 'center',
+      },
+    },
+
     {
       headerName: "EMAIL",
       field: "Email",
@@ -145,6 +285,49 @@ const SupplierManagement = () => {
       cellRenderer: (params) =>
         params.value || <Tag color="default">Not specified</Tag>,
     },
+       {
+      headerName: "CGST %",
+      field: "CGST",
+      width: 100,
+      cellClass: "vertical-middle",
+      cellStyle: { 
+        padding: "0 12px",
+        display: 'flex',
+        alignItems: 'center',
+      },
+      valueFormatter: (params) => params.value ? `${params.value}%` : '0%',
+    },
+    {
+      headerName: "SGST %",
+      field: "SGST",
+      width: 100,
+      cellClass: "vertical-middle",
+      cellStyle: { 
+        padding: "0 12px",
+        display: 'flex',
+        alignItems: 'center',
+      },
+      valueFormatter: (params) => params.value ? `${params.value}%` : '0%',
+    },
+    {
+      headerName: "SCOPE",
+      field: "Scope",
+      flex: 1.5,
+      minWidth: 200,
+      cellClass: "vertical-middle",
+      cellStyle: { 
+        padding: "0 12px",
+        display: 'flex',
+        alignItems: 'center'
+      },
+      valueFormatter: (params) => {
+        if (!params.value) return "";
+        return params.value.length > 30 
+          ? `${params.value.substring(0, 30)}...` 
+          : params.value;
+      },
+    },
+
     {
       headerName: "CREATED AT",
       field: "CreatedAt",
@@ -179,7 +362,7 @@ const SupplierManagement = () => {
     },
     {
       headerName: "ACTIONS",
-      width: 120,
+      width: 180,
       pinned: "right",
       cellClass: "actions-cell",
       cellStyle: { 
@@ -190,6 +373,16 @@ const SupplierManagement = () => {
       },
       cellRenderer: (params) => (
         <Space size="small">
+          <Tooltip title="View supplier details">
+            <Button
+              type="default"
+              shape="circle"
+              icon={<EyeOutlined />}
+              size="small"
+              onClick={() => handleView(params.data)}
+              style={{ color: "#52c41a", borderColor: "#52c41a" }}
+            />
+          </Tooltip>
           <Tooltip title="Edit supplier">
             <Button
               type="primary"
@@ -258,11 +451,19 @@ const SupplierManagement = () => {
     }
     const filtered = suppliers.filter(
       (supplier) =>
-        supplier.SupplierName.toLowerCase().includes(value.toLowerCase()) ||
-        supplier.SupplierLocation.toLowerCase().includes(value.toLowerCase()) ||
-        supplier.ContactNumber.includes(value) ||
-        (supplier.SupplierCompanyName && 
-          supplier.SupplierCompanyName.toLowerCase().includes(value.toLowerCase()))
+        (supplier.SupplierName || "")
+          .toLowerCase()
+          .includes(value.toLowerCase()) ||
+        (supplier.SupplierLocation || "")
+          .toLowerCase()
+          .includes(value.toLowerCase()) ||
+        (supplier.ContactNumber || "").includes(value) ||
+        (supplier.SupplierCompanyName || "")
+          .toLowerCase()
+          .includes(value.toLowerCase()) ||
+        (supplier.Scope || "").toLowerCase().includes(value.toLowerCase()) ||
+        (supplier.Email || "").toLowerCase().includes(value.toLowerCase()) ||
+        (supplier.SupplierId || "").toString().includes(value)
     );
     setFilteredSuppliers(filtered);
   };
@@ -278,9 +479,14 @@ const SupplierManagement = () => {
         return;
       }
 
-      // Validate all required fields
-      if (!values.SupplierName || !values.SupplierLocation || !values.ContactNumber) {
-        showToast("Please fill all required fields", "error");
+      // Combine contact numbers into a comma-separated string
+      const contactNumbersValue = contactNumbers
+        .filter(num => num.trim() !== "")
+        .join(",");
+
+      // Validate that at least one contact number is provided
+      if (!contactNumbersValue) {
+        message.error('Please provide at least one contact number!');
         return;
       }
 
@@ -289,10 +495,16 @@ const SupplierManagement = () => {
       const payload = {
         SupplierName: values.SupplierName,
         SupplierLocation: values.SupplierLocation,
-        ContactNumber: values.ContactNumber,
+        ContactNumber: contactNumbersValue,
         Email: values.Email || null,
         SupplierCompanyName: values.SupplierCompanyName || null,
-        UpdatedBy: user.employeeId
+        Scope: values.Scope || null,
+        UpdatedBy: user.employeeId,
+        CreatedBy:user.employeeId,
+        Pincode:values.Pincode,
+        State:values.State,
+        SGST:values.SGST,
+        CGST:values.CGST
       };
 
       if (editingId) {
@@ -308,17 +520,11 @@ const SupplierManagement = () => {
 
       setIsModalVisible(false);
       form.resetFields();
+      setContactNumbers([""]);
       setEditingId(null);
       fetchSuppliers();
     } catch (error) {
-      let errorMsg = "Operation failed";
-      if (error.response) {
-        if (error.response.status === 400) {
-          errorMsg = error.response.data.message || "Validation error";
-        } else if (error.response.status === 404) {
-          errorMsg = "Supplier not found";
-        }
-      }
+      const errorMsg = error.response?.data?.message || "Operation failed";
       showToast(errorMsg, "error");
       console.error("Error submitting form:", error);
     } finally {
@@ -326,16 +532,37 @@ const SupplierManagement = () => {
     }
   };
 
+  // Handle view button click
+  const handleView = (supplier) => {
+    setSelectedSupplier(supplier);
+    setIsViewModalVisible(true);
+  };
+
   // Handle edit button click
   const handleEdit = (supplier) => {
     setEditingId(supplier.SupplierId);
+    
+    // Split contact numbers if they exist
+    const contactNumbersArray = supplier.ContactNumber 
+      ? supplier.ContactNumber.split(",") 
+      : [""];
+    
+    setContactNumbers(contactNumbersArray);
+    
     form.setFieldsValue({
       SupplierName: supplier.SupplierName,
       SupplierLocation: supplier.SupplierLocation,
       SupplierCompanyName: supplier.SupplierCompanyName || '',
-      ContactNumber: supplier.ContactNumber,
       Email: supplier.Email || '',
+      Scope: supplier.Scope || '',
+      SupplierWindow: supplier.SupplierWindow,
+      Remarks: supplier.Remarks,
+      State: supplier.State,
+      Pincode: supplier.Pincode,
+      CGST: supplier.CGST || 0,
+      SGST: supplier.SGST || 0,
     });
+    
     setIsModalVisible(true);
   };
 
@@ -347,13 +574,7 @@ const SupplierManagement = () => {
       showToast("Supplier deleted successfully");
       fetchSuppliers();
     } catch (error) {
-      let errorMsg = "Failed to delete supplier";
-      if (error.response) {
-        if (error.response.status === 404) {
-          errorMsg = "Supplier not found";
-        }
-      }
-      showToast(errorMsg, "error");
+      showToast("Failed to delete supplier", "error");
       console.error("Error deleting supplier:", error);
     } finally {
       setLoading(false);
@@ -364,7 +585,41 @@ const SupplierManagement = () => {
   const handleCancel = () => {
     setIsModalVisible(false);
     form.resetFields();
+    setContactNumbers([""]);
     setEditingId(null);
+  };
+
+  // Handle view modal cancel
+  const handleViewCancel = () => {
+    setIsViewModalVisible(false);
+    setSelectedSupplier(null);
+  };
+
+  // Handle modal open
+  const handleModalOpen = () => {
+    setIsModalVisible(true);
+    setContactNumbers([""]);
+  };
+
+  // Handle adding a new contact number field
+  const addContactField = () => {
+    setContactNumbers([...contactNumbers, ""]);
+  };
+
+  // Handle removing a contact number field
+  const removeContactField = (index) => {
+    if (contactNumbers.length > 1) {
+      const newContactNumbers = [...contactNumbers];
+      newContactNumbers.splice(index, 1);
+      setContactNumbers(newContactNumbers);
+    }
+  };
+
+  // Handle contact number input change
+  const handleContactChange = (index, value) => {
+    const newContactNumbers = [...contactNumbers];
+    newContactNumbers[index] = value;
+    setContactNumbers(newContactNumbers);
   };
 
   // Initial data fetch
@@ -373,8 +628,9 @@ const SupplierManagement = () => {
   }, [fetchSuppliers]);
 
   return (
-    <div style={{ padding: "24px" }}>
+    <div style={{ padding: "24px", backgroundColor: "#f5f5f5", minHeight: "100vh" }}>
       <ToastContainer />
+
       {/* ======= Styles to fix filter popup overlap & alignment ======= */}
       <style>{`
         /* Ensure popup sits above everything */
@@ -404,7 +660,7 @@ const SupplierManagement = () => {
         .custom-ag-theme .ag-filter input.ag-input-field-input {
           height: 36px !important;
           line-height: 1;
-          padding: 6px 10px 6px 36px !important; /* left padding to allow space for icon */
+          padding: 6px 10px 6px 36px !important;
           font-size: 14px;
           border-radius: 6px;
           border: 1px solid #e6eaf0;
@@ -418,6 +674,7 @@ const SupplierManagement = () => {
           align-items:center;
           gap:8px;
         }
+        
         .custom-ag-theme .ag-filter select.ag-select {
           height: 36px !important;
           padding: 6px 10px !important;
@@ -432,6 +689,7 @@ const SupplierManagement = () => {
           position: relative;
           padding-left: 36px;
         }
+        
         .custom-ag-theme .ag-filter .ag-filter-header .ag-icon {
           position: absolute;
           left: 10px;
@@ -495,18 +753,35 @@ const SupplierManagement = () => {
         .text-monospace {
           font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace !important;
         }
+
+        /* Custom styling for the grid */
+        .ag-theme-alpine {
+          --ag-header-background-color: #fafafa;
+          --ag-odd-row-background-color: #fcfcfc;
+          --ag-header-foreground-color: #595959;
+          --ag-border-color: #f0f0f0;
+          --ag-row-border-width: 1px;
+          --ag-row-border-color: #f0f0f0;
+        }
+
+        .ag-theme-alpine .ag-header-cell {
+          font-weight: 600;
+        }
+
+        .ag-theme-alpine .ag-cell {
+          padding: 12px;
+        }
       `}</style>
+
       <Card
         bordered={false}
         title={
           <Row justify="space-between" align="middle">
             <Col>
-              <Title level={4} style={{ margin: 0, color: "#1d1d1d" }}>
+              <Title level={3} style={{ margin: 0, color: "#1d1d1d" }}>
                 Supplier Management
               </Title>
-              <Text type="secondary">
-                Manage all supplier records in the system
-              </Text>
+              <Text type="secondary">Manage all supplier records in the system</Text>
             </Col>
             <Col>
               <Space>
@@ -515,18 +790,20 @@ const SupplierManagement = () => {
                   prefix={<SearchOutlined />}
                   allowClear
                   onChange={(e) => handleSearch(e.target.value)}
-                  style={{ width: 280 }}
+                  style={{ width: 300 }}
                   size="large"
                 />
                 <Button
                   type="primary"
                   icon={<PlusOutlined />}
-                  onClick={() => setIsModalVisible(true)}
+                  onClick={handleModalOpen}
                   size="large"
                   style={{
                     backgroundColor: "#13c2c2",
                     borderColor: "#13c2c2",
                     fontWeight: 500,
+                    borderRadius: 6,
+                    boxShadow: "0 2px 8px rgba(19, 194, 194, 0.3)",
                   }}
                 >
                   Add Supplier
@@ -535,14 +812,15 @@ const SupplierManagement = () => {
             </Col>
           </Row>
         }
-        headStyle={{ borderBottom: "1px solid #f0f0f0",
+        headStyle={{
+          borderBottom: "1px solid #f0f0f0",
           backgroundColor: "#ffffff",
-          padding: "16px 24px",
-         }}
-        bodyStyle={{ padding: "16px 0 0 0",backgroundColor: "#ffffff"  }}
+          padding: "20px 24px",
+        }}
+        bodyStyle={{ padding: 0, backgroundColor: "#ffffff" }}
         style={{
-          borderRadius: 8,
-          boxShadow: "0 2px 8px rgba(0,0,0,0.08)",
+          borderRadius: 12,
+          boxShadow: "0 4px 12px rgba(0,0,0,0.1)",
           overflow: "hidden",
         }}
       >
@@ -551,8 +829,6 @@ const SupplierManagement = () => {
           style={{
             height: "calc(100vh - 220px)",
             width: "100%",
-            borderRadius: 8,
-            boxShadow: "0 1px 2px 0 rgba(0, 0, 0, 0.03)",
           }}
         >
           <AgGridReact
@@ -564,15 +840,16 @@ const SupplierManagement = () => {
             loading={loading}
             animateRows={true}
             suppressCellFocus={true}
+            popupParent={typeof document !== "undefined" ? document.body : undefined}
             defaultColDef={{
               resizable: true,
               sortable: true,
               filter: true,
               cellStyle: {
                 lineHeight: "1.5",
-                padding: "8px 12px",
+                padding: "12px",
               },
-               filterParams: {
+              filterParams: {
                 suppressAndOrCondition: true,
                 buttons: [],
                 closeOnApply: true,
@@ -583,9 +860,9 @@ const SupplierManagement = () => {
               '<span class="ag-overlay-loading-center">Loading suppliers...</span>'
             }
             overlayNoRowsTemplate={
-              '<span style="ag-overlay-no-rows-center">No suppliers found</span>'
+              '<span class="ag-overlay-no-rows-center">No suppliers found</span>'
             }
-            getRowHeight={() => 48}
+            getRowHeight={() => 52}
             suppressRowHoverHighlight={false}
             suppressCellSelection={true}
           />
@@ -597,37 +874,24 @@ const SupplierManagement = () => {
           <div style={{ display: "flex", alignItems: "center" }}>
             {editingId ? (
               <>
-                <EditOutlined
-                  style={{ color: "#1890ff", fontSize: 20, marginRight: 8 }}
-                />
-                <span style={{ fontSize: 18, fontWeight: 500 }}>
-                  Edit Supplier
-                </span>
+                <EditOutlined style={{ color: "#13c2c2", fontSize: 20, marginRight: 10 }} />
+                <span style={{ fontSize: 18, fontWeight: 600 }}>Edit Supplier</span>
               </>
             ) : (
               <>
-                <PlusOutlined
-                  style={{ color: "#13c2c2", fontSize: 20, marginRight: 8 }}
-                />
-                <span style={{ fontSize: 18, fontWeight: 500 }}>
-                  Create New Supplier
-                </span>
+                <PlusOutlined style={{ color: "#13c2c2", fontSize: 20, marginRight: 10 }} />
+                <span style={{ fontSize: 18, fontWeight: 600 }}>Create New Supplier</span>
               </>
             )}
           </div>
         }
-        visible={isModalVisible}
+        open={isModalVisible}
         onOk={handleSubmit}
         onCancel={handleCancel}
         confirmLoading={loading}
-        width={700}
+        width={750}
         footer={[
-          <Button
-            key="back"
-            onClick={handleCancel}
-            size="large"
-            style={{ padding: "0 24px" }}
-          >
+          <Button key="back" onClick={handleCancel} size="large" style={{ padding: "0 24px" }}>
             Cancel
           </Button>,
           <Button
@@ -638,8 +902,8 @@ const SupplierManagement = () => {
             size="large"
             style={{
               padding: "0 24px",
-              backgroundColor: editingId ? "#1890ff" : "#13c2c2",
-              borderColor: editingId ? "#1890ff" : "#13c2c2",
+              backgroundColor: "#13c2c2",
+              borderColor: "#13c2c2",
             }}
           >
             {editingId ? "Update Supplier" : "Create Supplier"}
@@ -653,13 +917,12 @@ const SupplierManagement = () => {
               <Form.Item
                 name="SupplierName"
                 label={<span style={{ fontWeight: 500 }}>Supplier Name</span>}
-                rules={[
-                  { required: true, message: "Please input supplier name!" },
-                ]}
+                rules={[{ required: true, message: "Please input supplier name!" }]}
               >
-                <Input
-                  placeholder="e.g. ABC Suppliers"
-                  style={{ borderRadius: 4 }}
+                <Input 
+                  placeholder="e.g. ABC Suppliers" 
+                  style={{ borderRadius: 6 }}
+                  prefix={<UserOutlined />}
                 />
               </Form.Item>
             </Col>
@@ -669,9 +932,32 @@ const SupplierManagement = () => {
                 label={<span style={{ fontWeight: 500 }}>Location</span>}
                 rules={[{ required: true, message: "Please input location!" }]}
               >
-                <Input
-                  placeholder="e.g. Mumbai, India"
-                  style={{ borderRadius: 4 }}
+                <Input 
+                  placeholder="e.g. Mumbai, India" 
+                  style={{ borderRadius: 6 }}
+                  prefix={<EnvironmentOutlined />}
+                />
+              </Form.Item>
+            </Col>
+          </Row>
+
+            <Row gutter={24}>
+            <Col span={12}>
+              <Form.Item name="SupplierWindow" label={<span style={{ fontWeight: 500 }}>Window (Optional)</span>}>
+                <Input placeholder="e.g. 9AM-5PM, Mon-Fri" style={{ borderRadius: 6 }} />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item
+                name="State"
+                label={<span style={{ fontWeight: 500 }}>State</span>}
+                rules={[{ required: true, message: "Please select state!" }]}
+              >
+                <Select
+                  placeholder="Select state"
+                  style={{ width: "100%", borderRadius: 6 }}
+                  allowClear
+                  options={stateOptions}
                 />
               </Form.Item>
             </Col>
@@ -679,54 +965,210 @@ const SupplierManagement = () => {
 
           <Row gutter={24}>
             <Col span={12}>
-              <Form.Item
-                name="SupplierCompanyName"
-                label={
-                  <span style={{ fontWeight: 500 }}>Company Name (Optional)</span>
-                }
+              <Form.Item 
+                name="SupplierCompanyName" 
+                label={<span style={{ fontWeight: 500 }}>Company Name (Optional)</span>}
               >
-                <Input
-                  placeholder="e.g. ABC Corporation Pvt Ltd"
-                  style={{ borderRadius: 4 }}
+                <Input 
+                  placeholder="e.g. ABC Corporation Pvt Ltd" 
+                  style={{ borderRadius: 6 }}
+                  prefix={<BankOutlined />}
+                />
+              </Form.Item>
+            </Col>
+          </Row>
+                    <Row gutter={24}>
+            <Col span={12}>
+              <Form.Item
+                name="Pincode"
+                label={<span style={{ fontWeight: 500 }}>Pincode</span>}
+                rules={[
+                  { required: true, message: "Please select a valid pincode!" },
+                  { validator: validatePincode }
+                ]}
+              >
+                <AutoComplete
+                  options={pincodeOptions}
+                  placeholder="Search and select pincode"
+                  onSearch={handlePincodeSearch}
+                  onSelect={handlePincodeSelect}
+                  filterOption={(inputValue, option) =>
+                    option.label.toLowerCase().includes(inputValue.toLowerCase())
+                  }
+                  notFoundContent={pincodeLoading ? <Spin size="small" /> : "No pincodes found"}
+                  style={{ width: "100%", borderRadius: 6 }}
+                  allowClear
                 />
               </Form.Item>
             </Col>
             <Col span={12}>
               <Form.Item
-                name="ContactNumber"
-                label={<span style={{ fontWeight: 500 }}>Contact Number</span>}
+                name="Email"
+                label={<span style={{ fontWeight: 500 }}>Email (Optional)</span>}
+                rules={[{ type: "email", message: "Please enter a valid email!" }]}
+              >
+                <Input placeholder="e.g. contact@abccorp.com" style={{ borderRadius: 6 }} />
+              </Form.Item>
+            </Col>
+          </Row>
+
+          <Row gutter={24}>
+            <Col span={12}>
+              <Form.Item
+                name="CGST"
+                label={<span style={{ fontWeight: 500 }}>CGST % (Optional)</span>}
                 rules={[
-                  { required: true, message: "Please input contact number!" },
-                  {
-                    pattern: /^[0-9]{10,15}$/,
-                    message: "Contact must be 10-15 digits",
-                  },
+                  { type: 'number', min: 0, max: 100, message: 'CGST must be between 0 and 100' }
                 ]}
               >
-                <Input
-                  placeholder="e.g. 9876543210"
-                  style={{ borderRadius: 4 }}
+                <InputNumber
+                  min={0}
+                  max={100}
+                  placeholder="0"
+                  style={{ width: "100%", borderRadius: 6 }}
+                  addonAfter={<PercentageOutlined />}
+                />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item
+                name="SGST"
+                label={<span style={{ fontWeight: 500 }}>SGST % (Optional)</span>}
+                rules={[
+                  { type: 'number', min: 0, max: 100, message: 'SGST must be between 0 and 100' }
+                ]}
+              >
+                <InputNumber
+                  min={0}
+                  max={100}
+                  placeholder="0"
+                  style={{ width: "100%", borderRadius: 6 }}
+                  addonAfter={<PercentageOutlined />}
                 />
               </Form.Item>
             </Col>
           </Row>
 
           <Form.Item
-            name="Email"
-            label={<span style={{ fontWeight: 500 }}>Email (Optional)</span>}
-            rules={[
-              {
-                type: "email",
-                message: "Please enter a valid email!",
-              },
-            ]}
+            label={<span style={{ fontWeight: 500 }}>Contact Numbers</span>}
+            required
+            tooltip="At least one contact number is required"
           >
-            <Input
-              placeholder="e.g. contact@abcsuppliers.com"
-              style={{ borderRadius: 4 }}
+            {contactNumbers.map((number, index) => (
+              <Space key={index} style={{ display: 'flex', marginBottom: 8 }} align="baseline">
+                <Input
+                  placeholder="e.g. 9876543210"
+                  value={number}
+                  onChange={(e) => handleContactChange(index, e.target.value)}
+                  style={{ width: '90%', borderRadius: 6 }}
+                  prefix={<PhoneOutlined />}
+                  rules={[
+                    {
+                      pattern: /^[0-9]{10,15}$/,
+                      message: "Contact must be 10-15 digits",
+                    },
+                  ]}
+                />
+                {contactNumbers.length > 1 && (
+                  <Button
+                    type="text"
+                    danger
+                    onClick={() => removeContactField(index)}
+                    style={{ width: '10%' }}
+                  >
+                    Remove
+                  </Button>
+                )}
+              </Space>
+            ))}
+            <Button type="dashed" onClick={addContactField} block icon={<PlusOutlined />} style={{ borderRadius: 6 }}>
+              Add Contact Number
+            </Button>
+          </Form.Item>
+
+          <Form.Item 
+            name="Scope" 
+            label={<span style={{ fontWeight: 500 }}>Scope of Work (Optional)</span>}
+          >
+            <TextArea 
+              rows={3} 
+              placeholder="Description of the supplier's scope of work or services provided..." 
+              style={{ borderRadius: 6 }}
+              showCount 
+              maxLength={255}
             />
           </Form.Item>
         </Form>
+      </Modal>
+
+      {/* View Supplier Details Modal */}
+      <Modal
+        title={
+          <div style={{ display: "flex", alignItems: "center" }}>
+            <EyeOutlined style={{ color: "#52c41a", fontSize: 20, marginRight: 10 }} />
+            <span style={{ fontSize: 18, fontWeight: 600 }}>Supplier Details</span>
+          </div>
+        }
+        open={isViewModalVisible}
+        onCancel={handleViewCancel}
+        footer={[
+          <Button key="close" onClick={handleViewCancel} size="large" style={{ borderRadius: 6 }}>
+            Close
+          </Button>,
+        ]}
+        width={700}
+      >
+        {selectedSupplier && (
+          <div>
+            <Descriptions bordered column={1} size="middle">
+              <Descriptions.Item label="Supplier ID">{selectedSupplier.SupplierId}</Descriptions.Item>
+              <Descriptions.Item label="Supplier Name">{selectedSupplier.SupplierName}</Descriptions.Item>
+              <Descriptions.Item label="Location">{selectedSupplier.SupplierLocation}</Descriptions.Item>
+              <Descriptions.Item label="Company Name">
+                {selectedSupplier.SupplierCompanyName || "Not specified"}
+              </Descriptions.Item>
+               <Descriptions.Item label="Window">
+                              {selectedSupplier.SupplierWindow || "Not specified"}
+                            </Descriptions.Item>
+              <Descriptions.Item label="Contact Numbers">
+                {selectedSupplier.ContactNumber ? (
+                  <List
+                    size="small"
+                    dataSource={selectedSupplier.ContactNumber.split(",")}
+                    renderItem={item => <List.Item style={{ fontFamily: "monospace" }}>{item}</List.Item>}
+                  />
+                ) : (
+                  "Not specified"
+                )}
+              </Descriptions.Item>
+              <Descriptions.Item label="Email">
+                {selectedSupplier.Email || "Not specified"}
+              </Descriptions.Item>
+              <Descriptions.Item label="Scope of Work">
+                {selectedSupplier.Scope || "Not specified"}
+              </Descriptions.Item>
+              <Descriptions.Item label="State">{selectedSupplier.State}</Descriptions.Item>
+                            <Descriptions.Item label="Pincode">{selectedSupplier.Pincode}</Descriptions.Item>
+                            <Descriptions.Item label="CGST">{selectedSupplier.CGST || 0}%</Descriptions.Item>
+                            <Descriptions.Item label="SGST">{selectedSupplier.SGST || 0}%</Descriptions.Item>
+              <Descriptions.Item label="Remarks">
+                              {selectedSupplier.Remarks || "No remarks"}
+                            </Descriptions.Item>
+              <Descriptions.Item label="Created By">
+                {selectedSupplier.CreatedBy || "System"}
+              </Descriptions.Item>
+              <Descriptions.Item label="Updated By">
+                {selectedSupplier.UpdatedBy || "Not updated"}
+              </Descriptions.Item>
+              <Descriptions.Item label="Created At">
+                {dayjs(selectedSupplier.CreatedAt).format("DD/MM/YYYY, hh:mm A")}
+              </Descriptions.Item>
+              <Descriptions.Item label="Updated At">
+                {dayjs(selectedSupplier.UpdatedAt).format("DD/MM/YYYY, hh:mm A")}
+              </Descriptions.Item>
+            </Descriptions>
+          </div>
+        )}
       </Modal>
     </div>
   );
